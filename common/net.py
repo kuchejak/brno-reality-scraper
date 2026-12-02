@@ -25,13 +25,11 @@ import requests
 
 from common import robots as robots_rules
 
-# Identifies this project honestly, per the brief's request for a
-# descriptive User-Agent stating this is personal, non-commercial market
-# monitoring. Replace the contact URL if you fork this for your own use.
+# Identifies this project and describes its personal, non-commercial
+# real-estate market monitoring purpose.
 USER_AGENT = (
     "BrnoRealityScraper/1.0 "
-    "(+https://github.com/kuchejak/brno-reality-scraper; "
-    "personal non-commercial real-estate market monitoring)"
+    "(personal non-commercial real-estate market monitoring)"
 )
 
 DEFAULT_TIMEOUT_S = 20
