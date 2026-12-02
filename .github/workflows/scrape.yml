@@ -124,10 +124,9 @@ jobs:
           # mark and drift the cadence later every time. (Fifty, for one run
           # an hour, until 2026-10-05.)
           MIN_GAP_MINUTES: "170"
-          # Below this a "run" was this guard saying no, not a sweep. See
-          # tools/scrape_guard.sh - getting this wrong stops the collection
-          # silently and forever.
-          MIN_REAL_RUN_SECONDS: "300"
+          # Brno sweeps can finish in under five minutes. The guard also
+          # checks whether the scrape job actually started.
+          MIN_REAL_RUN_SECONDS: "120"
         # The logic lives in a script because inline YAML shell cannot be
         # tested, and this decides whether the project collects anything at
         # all. tests/test_scrape_guard.py covers it.

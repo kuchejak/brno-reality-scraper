@@ -120,7 +120,7 @@ busy=$(printf '%s' "$all_runs" | jq "
       | select(.id != ${GITHUB_RUN_ID})
       | select(.status == \"in_progress\" or .status == \"queued\")
       | select(.path == \".github/workflows/scrape.yml\"
-            or .path == \".github/workflows/scrape-rent.yml\") ]
+            or .path == \".github/workflows/scrape-night.yml\") ]
     | length")
 
 if [ "$busy" -gt 0 ]; then

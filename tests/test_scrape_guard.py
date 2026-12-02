@@ -24,7 +24,7 @@ import pytest
 GUARD = Path(__file__).resolve().parents[1] / "tools" / "scrape_guard.sh"
 
 SALE = ".github/workflows/scrape.yml"
-RENT = ".github/workflows/scrape-rent.yml"
+RENT = ".github/workflows/scrape-night.yml"
 REPORT = ".github/workflows/report.yml"
 
 NOW = datetime(2026, 9, 17, 12, 0, tzinfo=timezone.utc)
@@ -280,14 +280,14 @@ def test_the_floor_reads_this_workflow_s_own_history(tmp_path):
     """
     assert not went([], tmp_path,
                     mine=[run_row(1, RENT, started_min_ago=30, duration_s=3600)],
-                    MEASURE_WORKFLOW="scrape-rent.yml", MIN_GAP_MINUTES=8640)
+                    MEASURE_WORKFLOW="scrape-night.yml", MIN_GAP_MINUTES=8640)
 
 
 def test_the_busy_check_reads_the_repository_wide_list(tmp_path):
     """The mirror: a sale sweep in flight appears repository-wide, never in
     rent's own history, and must still stop the pass."""
     assert not went([run_row(1, SALE, status="in_progress")], tmp_path,
-                    mine=[], MEASURE_WORKFLOW="scrape-rent.yml",
+                    mine=[], MEASURE_WORKFLOW="scrape-night.yml",
                     MIN_GAP_MINUTES=8640)
 
 
