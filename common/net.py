@@ -25,12 +25,8 @@ import requests
 
 from common import robots as robots_rules
 
-# Identifies this project and describes its personal, non-commercial
-# real-estate market monitoring purpose.
-USER_AGENT = (
-    "BrnoRealityScraper/1.0 "
-    "(personal non-commercial real-estate market monitoring)"
-)
+# Describes the request purpose without a product or project name.
+USER_AGENT = "Personal non-commercial real-estate market monitoring"
 
 DEFAULT_TIMEOUT_S = 20
 MAX_RETRIES = 5
