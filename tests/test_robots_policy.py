@@ -80,29 +80,9 @@ def test_the_bezrealitky_graphql_host_is_still_off_limits():
 
 
 def test_sreality_is_still_the_only_source_needing_an_override():
-    """If this ever starts passing without the override, the override should
-    be deleted - and if another source ever starts failing it, that is a
-    decision to make deliberately, not to discover in a log."""
+    """Pin the robots rule that requires the workflow's explicit override."""
     rules = rules_for("www.sreality.cz")
     assert not rules.can_fetch(
         net.USER_AGENT,
         "https://www.sreality.cz/api/v1/estates/search?category_main_cb=1",
-    ), "sreality now permits this; the override in scrape.yml can go"
-
-
-def test_no_workflow_overrides_robots():
-    """Workflows honor robots.txt for every host they contact."""
-    root = Path(__file__).resolve().parent.parent
-    workflows = sorted((root / ".github" / "workflows").glob("*.yml"))
-    workflows += sorted((root / "deploy").glob("*.yml"))
-    overriding = [str(path.relative_to(root)) for path in workflows
-                  if "SCRAPER_ROBOTS_OVERRIDE_HOSTS:" in path.read_text(encoding="utf-8")]
-    assert overriding == [], f"workflows override robots.txt: {overriding}"
-
-
-def test_no_workflow_overrides_robots_for_any_host():
-    root = Path(__file__).resolve().parent.parent
-    workflows = sorted((root / ".github" / "workflows").glob("*.yml"))
-    workflows += sorted((root / "deploy").glob("*.yml"))
-    for path in workflows:
-        assert "SCRAPER_ROBOTS_OVERRIDE_HOSTS:" not in path.read_text(encoding="utf-8"), path
+    ), "Sreality's API path is expected to remain blocked by its snapshot"

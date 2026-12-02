@@ -3,9 +3,9 @@
 ## Brno locality
 
 The collector walks the public v1 search endpoint using
-`locality_district_id=72` (Brno-město). Publicly accessible documentation
-and examples show this id for Brno-město on Sreality's locality filter; the
-current v1 response has not yet been directly checked from this environment.
+`locality_district_id=72` (Brno-město). Live checks of the current v1 API
+confirmed that this id returns Brno city, Brno-město district, and
+`district_id=72` in sampled rows.
 GPS is still checked against the official Brno boundary before a listing is
 admitted, so any broader response is filtered locally.
 
@@ -20,18 +20,13 @@ GPS, area or disposition is missing.
 `www.sreality.cz/robots.txt` is 856 lines and 19 user-agent blocks.
 Eighteen are named search engines with `Allow: /`. The block that applies to
 everything else - including this project - is `Disallow: /`, the whole site.
-There is no robots-compliant automated route to this data. That is handled
-as an explicit, default-off, per-host policy rather than silently: see
-`common/net.ROBOTS_OVERRIDE_HOSTS`, the single commented line in
-.github/workflows/scrape.yml that sets it, and docs/robots/ for the verbatim
-file.
+There is no robots-compliant automated route to this data. The Brno scrape
+workflow explicitly sets `SCRAPER_ROBOTS_OVERRIDE_HOSTS=www.sreality.cz` on
+its scraper step; local runs and other workflow steps keep the default
+robots check. See `common/net.ROBOTS_OVERRIDE_HOSTS` and docs/robots/ for
+the verbatim file.
 
 ## Still not verified
-
-- The Brno-město id 72 is documented in public examples for the Sreality
-  locality filter, but direct live verification against the current v1 API
-  remains pending. If the query returns a broader region, the statutory
-  boundary still prevents outside-city listings from being admitted.
 - Whether an honest self-identifying User-Agent is throttled harder than a
   browser-like one. This project keeps the honest UA per the brief.
 """

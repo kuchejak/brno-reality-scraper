@@ -74,8 +74,9 @@ _robots_cache: dict[str, Optional[str]] = {}
 #                       site. There is therefore no robots-compliant
 #                       automated route to sreality's data.
 #
-# Brno's workflows leave ROBOTS_OVERRIDE_HOSTS empty. The environment
-# variable remains available for explicitly configured local runs.
+# Brno's main scrape workflow explicitly sets SCRAPER_ROBOTS_OVERRIDE_HOSTS
+# to www.sreality.cz for its scraper step. Other workflow steps and local
+# runs leave the override empty unless explicitly configured.
 ROBOTS_OVERRIDE_HOSTS: set[str] = {
     host.strip().lower()
     for host in os.environ.get("SCRAPER_ROBOTS_OVERRIDE_HOSTS", "").split(",")

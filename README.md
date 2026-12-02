@@ -1,8 +1,8 @@
 # Brněnské realitní inzeráty
 
-Scraper sleduje prodej a pronájem bytů na území statutárního města Brna. Z Bezrealitky sbírá také nabídky domů. Historie nabídek, cen a stažení inzerátů se zapisuje do soukromého repozitáře [brno-reality-data](https://github.com/kuchejak/brno-reality-data). Součástí sběru je týdenní report, HTML přehled a týdenní záloha.
+Scraper sleduje prodej a pronájem bytů na území statutárního města Brna. Z Bezrealitky a Sreality sbírá také nabídky domů. Historie nabídek, cen a stažení inzerátů se zapisuje do soukromého repozitáře [brno-reality-data](https://github.com/kuchejak/brno-reality-data). Součástí sběru je týdenní report, HTML přehled a týdenní záloha.
 
-Brněnská verze vychází z [pražského scraperu](https://github.com/ZMAN-91/prague-reality-scraper). Automatický sběr používá Bezrealitky a Reality.iDNES.cz. Požadavky respektují `robots.txt` každého portálu. Sreality je ve výchozím plánu vypnuté. Pro kontrolu souřadnic slouží [mapová vrstva hranice Brna](https://gis.brno.cz/ags2/rest/services/PUBLIC/webles_C131/MapServer/8) od statutárního města Brna s využitím dat RÚIAN (ČÚZK).
+Brněnská verze vychází z [pražského scraperu](https://github.com/ZMAN-91/prague-reality-scraper). Ve dne běží Sreality, Bezrealitky a Reality.iDNES.cz. Pro `www.sreality.cz` je v denním workflow nastavená výjimka z kontroly `robots.txt`. Pro kontrolu souřadnic slouží [mapová vrstva hranice Brna](https://gis.brno.cz/ags2/rest/services/PUBLIC/webles_C131/MapServer/8) od statutárního města Brna s využitím dat RÚIAN (ČÚZK).
 
 ## Provoz
 

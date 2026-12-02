@@ -41,11 +41,10 @@ on:
         required: false
         default: "prodej,pronajem"
       sources:
-        # Only iDNES and bezrealitky are enabled by default because their
-        # published robots rules permit the requested paths.
+        # Sreality is enabled for Brno alongside iDNES and bezrealitky.
         description: "Comma-separated sources to run, in the order they run"
         required: false
-        default: "idnes,bezrealitky"
+        default: "sreality,idnes,bezrealitky"
       max_seconds:
         # 40 minutes, and the headroom is the point, not caution.
         #
@@ -183,7 +182,8 @@ jobs:
         # "Fail job if scrape reported errors").
         continue-on-error: true
         env:
-          SOURCES: ${{ github.event.inputs.sources || 'idnes,bezrealitky' }}
+          SCRAPER_ROBOTS_OVERRIDE_HOSTS: www.sreality.cz
+          SOURCES: ${{ github.event.inputs.sources || 'sreality,idnes,bezrealitky' }}
           MAX_SECONDS: ${{ github.event.inputs.max_seconds || '2400' }}
           MAX_NEW_DETAILS: ${{ github.event.inputs.max_new_details || '400' }}
           TRANSACTIONS: ${{ github.event.inputs.transactions || 'prodej,pronajem' }}

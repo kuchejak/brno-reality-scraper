@@ -249,13 +249,27 @@ def test_the_two_confirmation_labels_are_different():
     assert len(set(labels.values())) == 2, labels
 
 
-def test_no_workflow_overrides_robots():
-    """Automated runs follow each portal's published robots rules."""
-    root = Path(__file__).resolve().parent.parent
-    workflows = sorted((root / ".github" / "workflows").glob("*.yml"))
-    workflows += sorted((root / "deploy").glob("*.yml"))
-    assert all("SCRAPER_ROBOTS_OVERRIDE_HOSTS:" not in path.read_text(encoding="utf-8")
-               for path in workflows)
+def test_sreality_robots_override_is_scoped_to_the_daytime_scrape():
+    key = "SCRAPER_ROBOTS_OVERRIDE_HOSTS"
+    workflows = sorted(WORKFLOWS.glob("*.yml"))
+    workflows += sorted((WORKFLOWS.parent.parent / "deploy").glob("*.yml"))
+    overrides = [
+        path
+        for path in workflows
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if line.strip().startswith(f"{key}:")
+    ]
+    assert overrides == [SALE]
+    assert step(load(SALE), "Run scraper")["env"][key] == "www.sreality.cz"
+
+
+def test_daytime_workflow_defaults_include_sreality():
+    spec = load(SALE)
+    sources = "sreality,idnes,bezrealitky"
+    assert inputs_of(spec)["sources"]["default"] == sources
+    assert step(spec, "Run scraper")["env"]["SOURCES"] == (
+        "${{ github.event.inputs.sources || '" + sources + "' }}"
+    )
 
 
 def test_the_fetching_budget_leaves_room_for_the_rest_of_the_job():
@@ -705,9 +719,8 @@ def test_the_nightly_pass_collects_both_transactions():
     assert set(default.split(",")) == {"prodej", "pronajem"}
 
 
-def test_the_nightly_pass_does_not_contact_sreality():
-    """The nightly pass follows the enabled source defaults and never walks
-    Sreality while that source is disabled."""
+def test_the_nightly_pass_keeps_its_existing_sources():
+    """The Sreality enablement applies to the daytime workflow only."""
     night = load(NIGHT)
     default = inputs_of(night)["sources"]["default"]
     assert "sreality" not in default
