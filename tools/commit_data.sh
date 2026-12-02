@@ -46,7 +46,7 @@ DATA_ROOT="${DATA_ROOT:-.}"
 ATTEMPTS="${COMMIT_ATTEMPTS:-5}"
 RETRY_SLEEP="${RETRY_SLEEP:-5}"
 
-git -C "${DATA_ROOT}" config user.name "prague-reality-scraper-bot"
+git -C "${DATA_ROOT}" config user.name "brno-reality-scraper-bot"
 git -C "${DATA_ROOT}" config user.email "actions@users.noreply.github.com"
 
 # Rule 3: commit what THIS run changed, and nothing else.

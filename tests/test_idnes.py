@@ -50,7 +50,7 @@ def test_a_watched_area_address_is_recognised_through_its_diacritics():
     """iDNES writes 'Hostivar' with the hacek; sreality gives an ASCII slug.
     Comparing them without folding matches one source and silently not the
     other."""
-    assert parse_card(CARD).priority_zone is True
+    assert parse_card(CARD).priority_zone is False
 
 
 def test_an_address_elsewhere_in_prague_is_not_the_watched_area():
@@ -117,8 +117,8 @@ def test_the_real_saved_markup_still_parses():
 
 
 def test_page_url_leaves_the_first_page_unparameterised():
-    assert page_url("byt", "prodej", 1) == "https://reality.idnes.cz/s/prodej/byty/praha/"
-    assert page_url("byt", "prodej", 7) == "https://reality.idnes.cz/s/prodej/byty/praha/?page=7"
+    assert page_url("byt", "prodej", 1) == "https://reality.idnes.cz/s/prodej/byty/brno/"
+    assert page_url("byt", "prodej", 7) == "https://reality.idnes.cz/s/prodej/byty/brno/?page=7"
 
 
 # --- the run: priorities and resumption -----------------------------------
@@ -161,7 +161,7 @@ def test_a_run_reads_the_newest_pages_first(fake_idnes):
     knowing about, so page 1 is never at the mercy of the rotation."""
     fetch_all(None, Budget(max_seconds=60, max_new_details=None), known={}, page_cursor={}, max_pages=2)
     first = fake_idnes.requested[0]
-    assert first.endswith("/s/prodej/byty/praha/"), "the newest page must be read before anything else"
+    assert first.endswith("/s/prodej/byty/brno/"), "the newest page must be read before anything else"
 
 
 def test_the_index_rotation_continues_where_the_last_run_stopped(fake_idnes):
@@ -189,7 +189,7 @@ def test_reaching_the_end_of_the_pages_marks_the_scope_complete_and_wraps(fake_i
 def test_known_watched_area_listings_are_re_read_every_run(fake_idnes):
     known = {
         "aaa": {"source_id": "aaa", "url": "https://reality.idnes.cz/detail/prodej/byt/praha-15-nurmiho/a/",
-                "address": "Nurmiho, Praha 15 - Hostivař"},
+                "address": "Cejl, Brno - Zábrdovice"},
         "bbb": {"source_id": "bbb", "url": "https://reality.idnes.cz/detail/prodej/byt/praha-5-plzenska/b/",
                 "address": "Plzeňská, Praha 5 - Smíchov"},
     }
@@ -226,7 +226,7 @@ def test_the_whole_listing_comes_out_of_og_description():
     assert listing.price == 8_900_000
     assert listing.address == "Nurmiho, Praha 15 - Hostivař"
     assert listing.description == "Pěkný byt u lesoparku."
-    assert listing.priority_zone is True
+    assert listing.priority_zone is False
 
 
 def test_agency_boilerplate_is_not_kept_as_the_description():
@@ -282,7 +282,7 @@ def test_the_watched_area_refresh_replaces_the_thinner_index_row(fake_idnes, mon
     )
     known = {"x": {"source_id": "6a9981eb476061d4150b33d8",
                    "url": "https://reality.idnes.cz/detail/prodej/byt/praha-15-nurmiho/6a9981eb476061d4150b33d8/",
-                   "address": "Nurmiho, Praha 15 - Hostivař"}}
+                   "address": "Cejl, Brno - Zábrdovice"}}
     listings, _, _, _, _, _ = fetch_all(
         None, Budget(max_seconds=600, max_new_details=None), known=known, page_cursor={}, max_pages=2
     )
@@ -299,7 +299,7 @@ def test_the_watched_area_refresh_is_capped_and_takes_the_oldest_first(fake_idne
         f"id{n}": {
             "source_id": f"id{n}",
             "url": f"https://reality.idnes.cz/detail/prodej/byt/praha-15-nurmiho/{n}/",
-            "address": "Nurmiho, Praha 15 - Hostivař",
+            "address": "Cejl, Brno - Zábrdovice",
             # id0 is the stalest, id19 the freshest.
             "last_seen_at": f"2026-09-{(n % 20) + 1:02d}",
         }
@@ -318,7 +318,7 @@ def test_a_small_watched_area_is_refreshed_entirely(fake_idnes):
         f"id{n}": {
             "source_id": f"id{n}",
             "url": f"https://reality.idnes.cz/detail/prodej/byt/praha-15-nurmiho/{n}/",
-            "address": "Nurmiho, Praha 15 - Hostivař",
+            "address": "Cejl, Brno - Zábrdovice",
             "last_seen_at": "2026-09-15",
         }
         for n in range(4)
@@ -353,7 +353,7 @@ def watched(count):
         f"id{n}": {
             "source_id": f"id{n}",
             "url": f"https://reality.idnes.cz/detail/prodej/byt/praha-15-nurmiho/{n}/",
-            "address": "Nurmiho, Praha 15 - Hostivař",
+            "address": "Cejl, Brno - Zábrdovice",
             "last_seen_at": "2026-09-15",
         }
         for n in range(count)
@@ -545,78 +545,29 @@ def test_text_in_another_shape_is_still_refused():
     assert idnes.parse_og_description("Neco uplne jineho", OG_URL) is None
 
 
-# --- asking for part of Prague ----------------------------------------------
+# --- Brno city scope ---------------------------------------------------------
 
 
-def test_the_whole_city_is_still_the_default():
-    """Every existing caller passes no branch and must keep the old URL."""
+def test_the_whole_city_is_the_default():
     assert idnes.page_url("byt", "prodej", 1) == \
-        "https://reality.idnes.cz/s/prodej/byty/praha/"
+        "https://reality.idnes.cz/s/prodej/byty/brno/"
     assert idnes.page_url("byt", "prodej", 4) == \
-        "https://reality.idnes.cz/s/prodej/byty/praha/?page=4"
+        "https://reality.idnes.cz/s/prodej/byty/brno/?page=4"
+    assert idnes.AREA_BRANCHES == ()
 
 
-def test_a_branch_narrows_the_search():
-    assert idnes.page_url("byt", "prodej", 1, "praha-10") == \
-        "https://reality.idnes.cz/s/prodej/byty/praha-10/"
+def test_search_branch_builder_stays_under_brno():
+    assert idnes.page_url("byt", "prodej", 1, "brno-stred") == \
+        "https://reality.idnes.cz/s/prodej/byty/brno-stred/"
 
 
-def test_paging_survives_the_branch():
-    """The page parameter goes after the branch, not after "praha"."""
-    assert idnes.page_url("byt", "pronajem", 3, "praha-4") == \
-        "https://reality.idnes.cz/s/pronajem/byty/praha-4/?page=3"
+def test_brno_locality_is_the_only_card_geography():
+    assert idnes.address_is_brno("Cejl, Brno - Zábrdovice")
+    assert not idnes.address_is_brno("Hrušovany, okres Brno-venkov")
+    assert not idnes.address_is_brno("Praha 4 - Nusle")
 
 
-def test_branches_apply_to_rent_as_well_as_sale():
-    """Probed: /s/pronajem/byty/praha-10/ filters the same way sale does."""
-    for transaction in ("prodej", "pronajem"):
-        url = idnes.page_url("byt", transaction, 1, "praha-10")
-        assert url.endswith("/praha-10/")
-        assert f"/s/{transaction}/" in url
-
-
-def test_the_watched_area_is_two_branches():
-    """praha-4 covers praha-11, praha-10 covers praha-15 - between them 94.5%
-    of the area's iDNES listings. Finer branches exist but four narrow ones
-    cost more requests than two wide ones for three points of coverage."""
-    assert idnes.AREA_BRANCHES == ("praha-4", "praha-10")
-
-
-def test_a_branch_never_leaves_the_city_it_narrows():
-    """A typo here would silently collect a different city."""
-    for branch in idnes.AREA_BRANCHES:
-        assert branch.startswith("praha-")
-        assert idnes.search_url("byt", "prodej", branch).startswith(
-            "https://reality.idnes.cz/s/prodej/byty/praha-")
-
-
-def test_an_area_pass_never_marks_a_scope_complete(fake_idnes):
-    """The most dangerous thing a narrowed walk could do.
-
-    `completed_scopes` tells run.py "this scope was walked to the end", and
-    run.py then treats every listing it did not see in that scope as absent -
-    on the way to `removed`. A branch walk reaches the end of a BRANCH. If it
-    reported the scope complete, every iDNES listing outside Praha 4 and
-    Praha 10 would start counting towards removal within the hour, and the
-    supply figure for the rest of the city would collapse.
-    """
-    # The cursors start near the end so the walk actually reaches it. Without
-    # that this test passed against a build with the guard removed: the walk
-    # never got far enough to mark anything, and an empty set was read as
-    # proof of a guard that was not there.
-    cursors = {f"byt/{t}@{b}": 5
-               for t in ("prodej", "pronajem")
-               for b in ("praha-4", "praha-10")}
-    _, _, _, completed, _, _ = fetch_all(
-        None, Budget(max_seconds=600, max_new_details=None), known={},
-        page_cursor=cursors, max_pages=8, branches=("praha-4", "praha-10"),
-    )
-    assert completed == set(), completed
-
-
-def test_a_city_pass_still_marks_scopes_complete(fake_idnes):
-    """And the nightly pass must keep doing so, or nothing is ever found to
-    have gone."""
+def test_area_pass_reports_the_complete_city_scope(fake_idnes):
     _, _, _, completed, _, _ = fetch_all(
         None, Budget(max_seconds=600, max_new_details=None), known={},
         page_cursor={"byt/prodej": 5, "byt/pronajem": 5}, max_pages=8,
@@ -624,17 +575,12 @@ def test_a_city_pass_still_marks_scopes_complete(fake_idnes):
     assert ("byt", "prodej") in completed
 
 
-def test_branch_walks_keep_their_own_page_cursors(fake_idnes):
-    """A city walk and an area walk that shared a cursor would each resume
-    where the other stopped, and both would cover a fraction of what they
-    meant to."""
+def test_area_and_city_walk_share_the_city_cursor(fake_idnes):
     _, _, _, _, _, cursors = fetch_all(
         None, Budget(max_seconds=600, max_new_details=None), known={},
-        page_cursor={}, max_pages=8, branches=("praha-4", "praha-10"),
+        page_cursor={}, max_pages=1, branches=idnes.AREA_BRANCHES,
     )
-    assert any("@praha-4" in key for key in cursors), cursors
-    assert any("@praha-10" in key for key in cursors), cursors
-    assert not any(key in ("byt/prodej", "byt/pronajem") for key in cursors), cursors
+    assert any(key in ("byt/prodej", "byt/pronajem") for key in cursors)
 
 
 def test_pages_one_scope_does_not_need_go_to_the_one_that_ran_out(monkeypatch):

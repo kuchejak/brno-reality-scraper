@@ -103,6 +103,19 @@ def parse(raw: Optional[str]) -> dict:
     if not parts:
         return blank
 
+    # Brno portals commonly write either "street, Brno" or
+    # "street, Brno - Brno-střed". Keep municipality and city part distinct.
+    brno_part = next((p for p in parts if _key(p) == "brno"
+                      or _key(p).startswith("brno - ")), None)
+    if brno_part is not None:
+        district = brno_part.partition(" - ")[2].strip()
+        before = parts[:parts.index(brno_part)]
+        street = before[0] if before else ""
+        if not district and len(before) > 1:
+            district = before[-1]
+        street = HOUSE_NUMBER_TAIL_RE.sub("", street).strip()
+        return {"ulice": street, "mestska_cast": district, "obec": "Brno"}
+
     obec = ""
     mestska_cast = ""
 

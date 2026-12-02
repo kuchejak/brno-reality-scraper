@@ -193,8 +193,10 @@ if [ -z "$last" ]; then
     decide true "No previous real run on record - running."
 fi
 
-now_epoch=$(date -u -d "${NOW:-now}" +%s)
-age=$(( (now_epoch - $(date -u -d "$last" +%s)) / 60 ))
+elapsed=$(jq -nr --arg current "${NOW:-}" --arg last "$last" '
+    (if $current == "" then (now | floor) else ($current | fromdateiso8601) end)
+    - ($last | fromdateiso8601)')
+age=$(( elapsed / 60 ))
 
 if [ "$age" -lt "$MIN_GAP_MINUTES" ]; then
     decide false "Last real run started ${last}, ${age} min ago - under the ${MIN_GAP_MINUTES} min floor."

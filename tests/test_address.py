@@ -172,3 +172,21 @@ def test_the_parser_does_not_return_a_house_number_field():
             f"parse({address!r}) returns {keys}")
         assert not keys & set(ruian.MATCH_FIELDS), (
             "the address parser and the register matcher both claim a field")
+
+
+def test_brno_municipality_and_city_part_are_separated():
+    assert parse("Cejl 12, Brno - Brno-střed") == {
+        "ulice": "Cejl", "mestska_cast": "Brno-stred", "obec": "Brno"
+    }
+
+
+def test_brno_without_city_part_still_sets_municipality():
+    assert parse("Kounicova, Brno") == {
+        "ulice": "Kounicova", "mestska_cast": "", "obec": "Brno"
+    }
+
+
+def test_brno_parts_in_portal_order_keep_city_part():
+    assert parse("Cejl 12, Brno-střed, Brno") == {
+        "ulice": "Cejl", "mestska_cast": "Brno-stred", "obec": "Brno"
+    }

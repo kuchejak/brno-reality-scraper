@@ -38,6 +38,47 @@ def test_both_workflows_parse():
     assert load(SALE)["name"] and load(RENT)["name"]
 
 
+def test_scrapes_default_to_quiet_success_notifications():
+    for path in (SALE, RENT):
+        spec = load(path)
+        assert inputs_of(spec)["notify_on_success"]["default"] == "false"
+        announce = step(spec, "Announce a successful run")
+        assert "|| 'false'" in announce["env"]["NOTIFY"]
+
+
+def test_report_checkouts_keep_code_and_private_data_separate():
+    spec = load(REPORT)
+    due_steps = spec["jobs"]["due"]["steps"]
+    report_steps = spec["jobs"]["report"]["steps"]
+    code_due = next(s for s in due_steps if s.get("uses", "").startswith("actions/checkout"))
+    data_due = next(s for s in due_steps if s.get("with", {}).get("path") == "store")
+    code_report = next(s for s in report_steps if s.get("uses", "").startswith("actions/checkout"))
+    data_report = next(s for s in report_steps if s.get("with", {}).get("path") == "store")
+    assert "path" not in code_due.get("with", {}) and "path" not in code_report.get("with", {})
+    for checkout in (data_due, data_report):
+        assert checkout["with"]["repository"] in ("kuchejak/brno-reality-data", "${{ env.DATA_REPO }}")
+        assert checkout["with"]["ssh-key"] == "${{ secrets.DATA_REPO_KEY }}"
+        assert checkout["with"]["ref"] in ("main", "${{ env.DATA_BRANCH }}")
+
+
+def test_automatic_workflows_require_the_brno_enable_variable():
+    """Scheduled collection stays dormant until end-to-end testing is done."""
+    root = Path(__file__).resolve().parent.parent
+    guarded_jobs = {
+        ".github/workflows/scrape.yml": "guard",
+        ".github/workflows/scrape-night.yml": "guard",
+        ".github/workflows/build-ruian-index.yml": "guard",
+        ".github/workflows/report.yml": "due",
+        ".github/workflows/heartbeat.yml": "beat",
+        "deploy/backup.yml": "due",
+        "deploy/compact-history.yml": "compact",
+    }
+    for relative, job in guarded_jobs.items():
+        condition = load(root / relative)["jobs"][job]["if"]
+        assert "vars.BRNO_AUTOMATION_ENABLED == 'true'" in condition, relative
+        assert "github.event_name == 'workflow_dispatch'" in condition, relative
+
+
 def fires_at(spec, weekday, hour):
     """Whether any of a workflow's crons fires at this UTC weekday/hour.
 
@@ -208,13 +249,13 @@ def test_the_two_confirmation_labels_are_different():
     assert len(set(labels.values())) == 2, labels
 
 
-def test_only_sreality_is_ever_robots_overridden():
-    """The override is the single place this project stops treating a
-    robots.txt as binding, and a copied workflow is exactly how a second one
-    would appear unnoticed."""
-    for path in (SALE, RENT):
-        override = step(load(path), "Run scraper")["env"]["SCRAPER_ROBOTS_OVERRIDE_HOSTS"]
-        assert override == "www.sreality.cz"
+def test_no_workflow_overrides_robots():
+    """Automated runs follow each portal's published robots rules."""
+    root = Path(__file__).resolve().parent.parent
+    workflows = sorted((root / ".github" / "workflows").glob("*.yml"))
+    workflows += sorted((root / "deploy").glob("*.yml"))
+    assert all("SCRAPER_ROBOTS_OVERRIDE_HOSTS:" not in path.read_text(encoding="utf-8")
+               for path in workflows)
 
 
 def test_the_fetching_budget_leaves_room_for_the_rest_of_the_job():
@@ -664,56 +705,16 @@ def test_the_nightly_pass_collects_both_transactions():
     assert set(default.split(",")) == {"prodej", "pronajem"}
 
 
-def test_the_nightly_pass_does_not_collect_sreality():
-    """sreality's robots.txt disallows everything, so the traffic sent there
-    stays as small as the question allows. This pass collects iDNES and
-    bezrealitky city-wide and does not collect sreality at all.
-
-    It does now READ sreality's index once, as a coordinate donor - see the
-    test below. That is a deliberate change from the original rule that
-    nothing walks it city-wide, and it is a change of about 25 requests a day
-    against the ~840 the hourly area passes already make, on the cheapest
-    path the API offers. What has not changed is that no sreality advert is
-    stored by this pass."""
-    default = inputs_of(load(NIGHT))["sources"]["default"]
-    assert "sreality" not in default, default
+def test_the_nightly_pass_does_not_contact_sreality():
+    """The nightly pass follows the enabled source defaults and never walks
+    Sreality while that source is disabled."""
+    night = load(NIGHT)
+    default = inputs_of(night)["sources"]["default"]
+    assert "sreality" not in default
+    runs = " ".join(step.get("run", "") for step in night["jobs"]["scrape"]["steps"])
+    assert "tools.lend_gps_from_sreality" not in runs
 
 
-def test_the_nightly_pass_borrows_coordinates_and_then_uses_them():
-    """iDNES publishes no coordinates and is 64% of the dataset. Borrowing
-    one and not filling the house number would leave the work half done, and
-    the workflow green either way."""
-    steps = load(NIGHT)["jobs"]["scrape"]["steps"]
-    runs = [s.get("run", "") for s in steps]
-    joined = " ".join(runs)
-    assert "tools.lend_gps_from_sreality" in joined
-    assert "tools.backfill_cislo" in joined
-
-    lend_at = next(i for i, r in enumerate(runs)
-                   if "lend_gps_from_sreality" in r)
-    fill_at = next(i for i, r in enumerate(runs) if "backfill_cislo" in r)
-    scrape_at = next(i for i, s in enumerate(steps) if s.get("id") == "scrape")
-    assert scrape_at < lend_at < fill_at, (
-        "the order has to be collect, then borrow, then number: reversed, a "
-        "listing found tonight waits a day for its coordinate and another "
-        "for its number")
-
-    # Both tools default to a dry run. Without --apply each prints a report,
-    # writes nothing, exits zero, and the workflow stays green while doing
-    # precisely nothing - which is the most expensive kind of success.
-    assert "--apply" in runs[lend_at], runs[lend_at]
-    assert "--apply" in runs[fill_at], runs[fill_at]
-
-
-def test_borrowing_coordinates_overrides_robots_for_the_same_one_host():
-    """The step reaches sreality, so it needs the project's single override -
-    and must not widen it."""
-    steps = load(NIGHT)["jobs"]["scrape"]["steps"]
-    step = next(s for s in steps
-                if "lend_gps_from_sreality" in s.get("run", ""))
-    hosts = (step.get("env") or {}).get("SCRAPER_ROBOTS_OVERRIDE_HOSTS")
-    assert hosts == "www.sreality.cz", (
-        f"the donor step's robots override is {hosts!r}")
 
 
 def test_a_nightly_pass_finishes_before_the_morning():
@@ -795,7 +796,7 @@ def test_the_index_build_is_guarded_by_the_index_and_not_by_the_clock():
     guard = load(RUIAN)["jobs"]["guard"]["steps"]
     decide = [s for s in guard if s.get("id") == "decide"][0]
     assert "tools.ruian_due" in decide["run"]
-    assert "ruian_praha.csv.gz" in decide["run"]
+    assert "ruian_brno.csv.gz" in decide["run"]
     assert load(RUIAN)["jobs"]["build"]["if"] == "needs.guard.outputs.go == 'true'"
 
 
@@ -881,31 +882,6 @@ def test_borrowing_still_takes_the_data_lock():
     assert "scrape-data" in workflow["jobs"]["lend"]["concurrency"]["group"]
 
 
-def test_the_weekly_run_re_examines_borrowed_coordinates():
-    """A pair, once made, is otherwise never revisited: the daily run skips
-    any row that already has coordinates. Weekly is where a wrong one gets a
-    second look - on the night into Monday, inside the scrape-data lock, and
-    before the house numbers are filled and the views rebuilt."""
-    steps = load(NIGHT)["jobs"]["scrape"]["steps"]
-    runs = [s.get("run", "") for s in steps]
-    assert any("--repair" in r for r in runs), "nothing re-examines the borrowed pairs"
-
-    repair_at = next(i for i, r in enumerate(runs) if "--repair" in r)
-    fill_at = next(i for i, r in enumerate(runs) if "backfill_cislo" in r and i > repair_at)
-    export_at = next(i for i, r in enumerate(runs) if "tools.export_csv" in r)
-    assert repair_at < fill_at < export_at, (
-        "the order has to be re-examine, then number, then the views")
-    repair = steps[repair_at]
-    assert "%u" in repair["run"] and "Europe/Prague" in repair["run"], "weekly, on Prague's Monday"
-    assert repair.get("if") == "steps.still_due.outputs.go == 'true'"
-
-
-def test_re_examining_never_fails_the_night():
-    """A portal unreachable this morning is a reason to keep last week's
-    coordinates, not to fail the night."""
-    steps = load(NIGHT)["jobs"]["scrape"]["steps"]
-    step = next(s for s in steps if "--repair" in s.get("run", ""))
-    assert step.get("continue-on-error") is True
 
 
 def test_the_weekly_report_does_not_write_listings():
@@ -918,9 +894,8 @@ def test_the_weekly_report_does_not_write_listings():
             assert "lend_gps_from_sreality" not in run
 
 
-def test_the_archive_is_taken_after_the_re_examination():
-    """Weekly re-pairing is only worth doing if the archive stores it. The
-    report runs at hour 5 and the backup at hour 6, both Monday and Tuesday."""
+def test_the_archive_is_taken_after_the_weekly_report():
+    """The report runs at hour 5 and backup at hour 6, both Monday and Tuesday."""
     import yaml
     backup = yaml.safe_load(
         (Path(__file__).resolve().parent.parent / "deploy" / "backup.yml")
@@ -1011,18 +986,11 @@ def test_the_heartbeat_does_not_depend_on_the_scheduler_it_protects():
     assert "steps.due.outputs.go" in writer.get("if", "")
 
 
-# --- the sreality city walk has to leave its record where the data lives -----
+# --- any on-demand Sreality walk keeps its record with the dataset --------
 
 def test_every_lend_gps_call_writes_its_log_into_the_data_repo():
-    """The tool records that sreality's city sweep completed, and that entry
-    is the only thing that keeps tools/health.py quiet about sreality: the
-    hourly pass covers two boroughs on purpose and run.py's nightly city
-    pass does not include sreality at all.
-
-    Without --logs-dir the entry lands in the code checkout, which is thrown
-    away when the job ends. That is not a hypothetical: the quality history
-    was written into that same discarded checkout for a day and simply did
-    not exist.
+    """The manual walk records its result in the private data checkout.
+    Without --logs-dir the entry lands in the discarded code checkout.
     """
     called = []
     for path in sorted(WORKFLOWS.glob("*.yml")):
@@ -1060,7 +1028,7 @@ def test_the_nightly_rechecks_whether_it_is_due_after_waiting_its_turn():
     steps = _night_scrape_steps()
     names = [s["name"] for s in steps]
     dataset = next(i for i, s in enumerate(steps)
-                   if "prague_reality_sector_analysis" in str(s.get("with", {}).get("repository", "")))
+                   if "kuchejak/brno-reality-data" in str(s.get("with", {}).get("repository", "")))
     recheck = next((i for i, s in enumerate(steps) if s.get("id") == "still_due"), None)
     assert recheck is not None, "no re-check inside the queued job"
     assert recheck > dataset, "the re-check must read the dataset checked out AFTER the wait"
@@ -1081,8 +1049,6 @@ def test_nothing_that_touches_a_portal_or_the_data_runs_when_it_is_not_due():
     for must in ("Run scraper", "Commit and push data changes"):
         step = next(s for s in steps if s["name"] == must)
         assert "still_due" in str(step.get("if", "")), must
-    walk = next(s for s in steps if "lend_gps_from_sreality" in str(s.get("run", "")))
-    assert "still_due" in str(walk.get("if", "")), "the sreality walk would run twice"
 
 
 def test_data_maintenance_holds_the_scrape_lock():

@@ -106,12 +106,12 @@ def test_the_previous_month_end_is_the_month_end():
 
 
 def test_the_command_prints_what_a_workflow_step_reads(tmp_path, capsys):
-    index = tmp_path / "ruian_praha.csv.gz"
+    index = tmp_path / "ruian_brno.csv.gz"
     assert ruian_due.main(["--index", str(index),
                            "--today", "2026-09-21"]) == 0
     assert "go=true" in capsys.readouterr().out
 
-    (tmp_path / "ruian_praha.csv.gz.json").write_text(meta("2026-08-31"),
+    (tmp_path / "ruian_brno.csv.gz.json").write_text(meta("2026-08-31"),
                                                       encoding="utf-8")
     assert ruian_due.main(["--index", str(index),
                            "--today", "2026-09-21"]) == 0
@@ -120,5 +120,5 @@ def test_the_command_prints_what_a_workflow_step_reads(tmp_path, capsys):
 
 def test_the_guard_finds_the_sidecar_where_the_builder_writes_it():
     from tools import build_ruian_index
-    for path in ("store/data/ruian_praha.csv.gz", "x.gz"):
+    for path in ("store/data/ruian_brno.csv.gz", "x.gz"):
         assert ruian_due.meta_path_for(path) == build_ruian_index.meta_path_for(path)

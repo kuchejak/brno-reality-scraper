@@ -23,7 +23,7 @@ def row(**overrides):
         "internal_id": "a", "source": "bezrealitky", "source_id": "a",
         "property_type": "byt", "transaction_type": "prodej",
         "lat": "50.05", "lon": "14.45", "ulice": "Nurmiho",
-        "mestska_cast": "", "mestska_cast_zdroj": "", "obec": "Praha",
+        "mestska_cast": "", "mestska_cast_zdroj": "", "obec": "Brno",
         "cislo_zdroj": "ruian", "psc": "10000",
     }
     base.update(overrides)
@@ -68,11 +68,11 @@ def test_a_street_in_one_district_only_can_supply_it_without_a_match():
     assert r["mestska_cast_zdroj"] == "ulice"
 
 
-def test_a_listing_outside_prague_gets_no_prague_district():
+def test_a_listing_outside_brno_gets_no_brno_district():
     """The one this caught before it shipped. The register loaded here is
-    Prague's, so a street name it knows means "Prague has a street by that
-    name", not "this flat is on it". bezrealitky sweeps the ring of towns
-    around Prague too, and street names repeat out there: measured before
+    Brno's, so a street name it knows means "Brno has a street by that
+    name", not "this flat is on it". The portal includes surrounding towns
+    too, and street names repeat out there: measured before
     this guard, 36 of the 42 districts the street fallback supplied were
     wrong - Zitna in Hostivice placed in Nove Mesto, Riegrova in Cernosice
     in Klanovice, Kralupska in Brandys nad Labem in Ruzyne."""
@@ -82,9 +82,9 @@ def test_a_listing_outside_prague_gets_no_prague_district():
     backfill_cislo._fill_district_from_street(r, index, Counter())
     assert r["mestska_cast"] == ""
 
-    in_prague = row(ulice="Zitna", obec="Praha")
-    backfill_cislo._fill_district_from_street(in_prague, index, Counter())
-    assert in_prague["mestska_cast"] == "Nove Mesto"
+    in_brno = row(ulice="Zitna", obec="Brno")
+    backfill_cislo._fill_district_from_street(in_brno, index, Counter())
+    assert in_brno["mestska_cast"] == "Nove Mesto"
 
 
 def test_a_street_crossing_districts_supplies_nothing():

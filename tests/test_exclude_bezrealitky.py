@@ -18,7 +18,7 @@ def row(source, source_id, status="active"):
 
 def test_it_removes_every_excluded_row_whatever_its_status(tmp_path):
     """Removed adverts are never read again, so only the raw archive can
-    say they were FLATIO lets or outside Prague."""
+    say they were FLATIO lets or outside Brno."""
     data = tmp_path / "data"
     rows = [row("bezrealitky", "1"), row("bezrealitky", "2", "removed"),
             row("bezrealitky", "3"), row("sreality", "1")]
@@ -36,6 +36,6 @@ def test_it_removes_every_excluded_row_whatever_its_status(tmp_path):
 
     exclude_bezrealitky.main(["--data-dir", str(data), "--apply"])
     left = storage.read_listings(data / "listings.csv")
-    assert set(left) == {"bezrealitky:3", "sreality:1"}
+    assert set(left) == {"bezrealitky:2", "bezrealitky:3", "sreality:1"}
     memory = progress_state.read(data)["bezrealitky"]["vyrazene"]
-    assert memory == {"1": "flatio", "2": "mimo-prahu"}
+    assert memory == {"1": "flatio"}

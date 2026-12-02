@@ -127,49 +127,14 @@ def test_fallback_url_is_well_formed_and_never_raises():
     assert "pronajem/dum" in url_no_address
 
 
-# --- narrowing the sreality walk to the watched area ------------------------
+# --- statutory Brno city query ---------------------------------------------
 
-
-def test_no_area_district_is_the_whole_of_prague():
-    """47 is all of Prague. Left in a list meant to narrow, it would make the
-    narrowing a no-op that still looked configured."""
-    assert sreality.DISTRICT_PRAHA not in sreality.AREA_DISTRICT_IDS
-
-
-def test_zero_is_never_an_area_district():
-    """locality_district_id=0 is not refused by this API - it answers with all
-    20,135 listings in the country. A zero here would silently turn an hourly
-    area sweep into a national one, and nothing in the response would say so.
-    """
-    assert 0 not in sreality.AREA_DISTRICT_IDS
-
-
-def test_the_area_ids_are_a_finer_space_than_the_walked_districts():
-    """47/56/57 are okresy; the area ids are the 50xx postal districts inside
-    Prague. Mixing the two numbering systems in one tuple would send a walk
-    to whichever the API happened to match."""
-    assert all(d >= 5000 for d in sreality.AREA_DISTRICT_IDS), \
-        sreality.AREA_DISTRICT_IDS
-
-
-def test_the_two_portals_narrow_to_the_same_two_districts():
-    """Both use POSTAL districts, so the watched area is Praha 4 and Praha 10
-    on each. Confirmed by what they return, not by their labels: sreality's
-    5004 answers with Chodov (city district Praha 11) and 5010 with Horni
-    Mecholupy and Petrovice (Praha 15), exactly as iDNES's praha-4 and
-    praha-10 branches do.
-
-    If one side is ever narrowed differently from the other, the hourly pass
-    collects a different area from each portal and the cross-source dedup
-    starts comparing two populations that do not overlap.
-    """
+def test_sreality_queries_the_brno_municipality():
+    assert sreality.DISTRICT_IDS == (72,)
+    assert sreality.AREA_DISTRICT_IDS == sreality.DISTRICT_IDS
+    assert sreality.ABSENCE_DISTRICT_IDS == frozenset({72})
     from scrapers import idnes
-
-    sreality_numbers = sorted(str(d)[-2:].lstrip("0")
-                              for d in sreality.AREA_DISTRICT_IDS)
-    idnes_numbers = sorted(b.removeprefix("praha-") for b in idnes.AREA_BRANCHES)
-    assert sreality_numbers == idnes_numbers == ["10", "4"], (
-        sreality_numbers, idnes_numbers)
+    assert idnes.AREA_BRANCHES == ()
 
 
 # --- the floor area an index row really carries -----------------------------
@@ -243,16 +208,9 @@ def test_parse_estate_puts_the_recovered_area_on_the_row():
     assert parsed["area_m2"] == 43.0
 
 
-# --- a narrowed walk must not claim to have seen everything -----------------
+# --- both scopes cover the same statutory city -----------------------------
 
-def test_a_narrowed_sreality_walk_reports_no_completed_scope():
-    """completed_scopes is what absence marking runs off. Two districts out
-    of the city is not "everything of this kind was walked", and saying it is
-    marks every listing elsewhere as vanished.
-
-    This happened: the hourly pass was narrowed to Praha 4 and 10 while rent
-    listings from the whole city were already stored, and 1,201 live adverts
-    in Vinohrady, Smichov and Karlin were marked missing the next morning."""
+def test_the_brno_walk_reports_complete_scopes_for_both_run_modes():
     from unittest.mock import patch
     from common import net
     from scrapers import sreality
@@ -260,11 +218,10 @@ def test_a_narrowed_sreality_walk_reports_no_completed_scope():
     payload = {"pagination": {"total": 0, "limit": 500}, "results": []}
     with patch.object(net, "fetch_json", return_value=payload), \
          patch.object(net, "polite_sleep", lambda *a, **k: None):
-        _l, _p, errors, narrowed = sreality.fetch_all(
+        _l, _p, errors, whole_city = sreality.fetch_all(object())
+        _l, _p, _e, area_city = sreality.fetch_all(
             object(), districts=sreality.AREA_DISTRICT_IDS)
-        _l, _p, _e, city = sreality.fetch_all(object())
 
     assert not errors
-    assert narrowed == set(), (
-        f"a two-district walk claimed {narrowed} complete")
-    assert city, "a city-wide walk must still report its scopes complete"
+    assert whole_city
+    assert area_city == whole_city

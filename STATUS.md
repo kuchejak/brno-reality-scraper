@@ -1,13 +1,3 @@
 # Stav
 
-Sběr běží. Poslední heartbeat: **2026-11-30 08:16 UTC**.
-
-Tenhle soubor existuje z jednoho technického důvodu: GitHub
-vypne naplánovaná workflow ve veřejném repozitáři po 60 dnech
-bez aktivity. Data z tohohle sběru se commitují do privátního
-repozitáře, takže sem jinak nic nepřijde a cron by za dva
-měsíce tiše odešel. Aktualizuje ho `.github/workflows/heartbeat.yml`.
-
-Stav samotných běhů je na
-[záložce Actions](../../actions), ne tady - tenhle soubor
-říká jen to, že plánovač je pořád naživu.
+Připraveno k prvnímu spuštění. Nasazení a průběh sběru jsou vidět na [záložce Actions](https://github.com/kuchejak/brno-reality-scraper/actions).

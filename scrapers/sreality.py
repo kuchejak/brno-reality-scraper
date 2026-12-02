@@ -1,38 +1,19 @@
 """sreality.cz scraper - verified against the live API.
 
-## Status
+## Brno locality
 
-Unlike earlier revisions of this file, the shapes below are no longer
-inferred: a diagnostic run from CI (tools/probe_sources.py) confirmed them
-against real responses, and the scraper has since collected real listings.
+The collector walks the public v1 search endpoint using
+`locality_district_id=72` (Brno-město). Publicly accessible documentation
+and examples show this id for Brno-město on Sreality's locality filter; the
+current v1 response has not yet been directly checked from this environment.
+GPS is still checked against the official Brno boundary before a listing is
+admitted, so any broader response is filtered locally.
 
-Confirmed live:
-- `https://www.sreality.cz/api/v1/estates/search` works and answers
-  `{"pagination": {"limit","offset","total"}, "results": [...]}`. The old
-  `/api/cs/v2/estates` this project originally targeted is **404 - removed**
-  (sreality was rebuilt on Next.js).
-- `locality_district_id=47` is Praha: a probe for byty/prodej reported
-  ~5,500 listings, and a full walk of all twelve slices found ~12,450.
-- Detail lives at `/api/v1/estates/{id}`, wrapped as
-  `{"result": {...}, "status_code": ...}`.
-- Enum fields arrive as `{"name", "value"}` objects with `value == 0`
-  meaning "unspecified"; the estate's id field is `hash_id`.
-
-**Index rows are rich, but not in the obvious fields.** They carry
-`locality` (with GPS), `category_sub_cb`, `advert_name`, `price_czk` and
-`price_czk_m2` - not merely an id and a price, as this module first assumed.
-
-They do NOT carry `usable_area`: a live row on 2026-09-21 had 36 keys and
-that was not among them. The floor area is in the title ("Prodej bytu 2+kk
-80 m2") and implied by price / price-per-m2, and `_area` reads both. This
-paragraph claimed `usable_area` for a long time and the claim was never
-true; believing it cost a city-wide pairing run that matched nothing,
-because every candidate was compared against an area of None. That assumption cost one detail request per
-listing (~12,000 to cover Prague); `parse_estate` now reads the index row
-directly and `run.py` only falls back to the detail endpoint for rows that
-are genuinely missing GPS/area/disposition. Same data, roughly three orders
-of magnitude fewer requests - which matters most precisely because
-sreality's robots.txt does not invite this traffic at all (see below).
+The index endpoint returns paginated `results` and `pagination` data. Its
+rows include `locality` (with GPS), `category_sub_cb`, `advert_name`,
+`price_czk` and `price_czk_m2`. `_area` reads the title or price per square
+metre when the index row lacks `usable_area`; details are fetched only when
+GPS, area or disposition is missing.
 
 ## robots.txt
 
@@ -47,12 +28,10 @@ file.
 
 ## Still not verified
 
-- `locality_district_id=56`/`57` (Praha-východ / Praha-západ, i.e. the
-  "těsné okolí" the brief asks for) are corroborated by a second independent
-  source using the same numbering, but were not confirmed by a live probe.
-  If they are wrong, the affected slices simply error and are reported;
-  because absence-marking is scoped per category, that no longer disables
-  removal detection for the rest.
+- The Brno-město id 72 is documented in public examples for the Sreality
+  locality filter, but direct live verification against the current v1 API
+  remains pending. If the query returns a broader region, the statutory
+  boundary still prevents outside-city listings from being admitted.
 - Whether an honest self-identifying User-Agent is throttled harder than a
   browser-like one. This project keeps the honest UA per the brief.
 """
@@ -83,16 +62,11 @@ CATEGORY_TYPE = {"prodej": 1, "pronajem": 2}
 
 # sreality's own district numbering (locality_district_id) - see "What's
 # concretely evidenced" above for the confidence level of each.
-DISTRICT_PRAHA = 47
-DISTRICT_PRAHA_VYCHOD = 56
-DISTRICT_PRAHA_ZAPAD = 57
-DISTRICT_IDS: tuple[int, ...] = (DISTRICT_PRAHA, DISTRICT_PRAHA_VYCHOD, DISTRICT_PRAHA_ZAPAD)
+DISTRICT_BRNO = 72  # Brno-město; public examples document this Sreality id.
+DISTRICT_IDS: tuple[int, ...] = (DISTRICT_BRNO,)
 
 #: The districts a walk must cover before its silence may be read as a
-#: listing having gone. Just Prague proper: every sreality row this project
-#: has ever stored is in obec Praha (measured 2026-09-22: 4,232 of 4,232),
-#: and 56/57 are the surrounding okres, which the city-wide scope walks for
-#: coverage rather than because anything from them is kept.
+#: listing having gone. Both configured scopes use the Brno-město district.
 #:
 #: This used to read `districts is None`, which asked whether the caller had
 #: named any districts rather than which ones - so the daily city-wide donor
@@ -103,44 +77,14 @@ DISTRICT_IDS: tuple[int, ...] = (DISTRICT_PRAHA, DISTRICT_PRAHA_VYCHOD, DISTRICT
 #: The geographic claim is checked against the store, not assumed:
 #: tools.lend_gps_from_sreality.observe refuses to absence-mark if a stored
 #: sreality row turns up outside Prague.
-ABSENCE_DISTRICT_IDS: frozenset[int] = frozenset({DISTRICT_PRAHA})
+ABSENCE_DISTRICT_IDS: frozenset[int] = frozenset({DISTRICT_BRNO})
 
-# The watched area, as the postal districts that hold it.
-#
-# 50xx is a second, finer id space in the same locality_district_id
-# parameter: 47 is the okres Praha, 5004 and 5010 are the postal districts
-# Praha 4 and Praha 10 inside it. Both confirmed by the localities they
-# return, not by the request succeeding:
-#
-#   5004 -> 986 listings: Nusle, Chodov, Branik, Modrany, Krc, Zabehlice
-#   5010 -> 793 listings: Vrsovice, Horni Mecholupy, Strasnice, Petrovice
-#   (unfiltered: 5554)
-#
-# These are POSTAL districts, the same division iDNES uses - 5004 returns
-# Chodov, which is city district Praha 11, and 5010 returns Horni Mecholupy
-# and Petrovice, which are Praha 15. So the watched area needs the same two
-# numbers on both portals, and scrapers/idnes.AREA_BRANCHES holds the other
-# half of the pair. sreality's autocomplete calls Praha 10 a "mestska cast",
-# which is true of its `quarter` entity and not of this space; taking that
-# label at face value would have split the two sources apart for no reason.
-#
-# Praha 11 and Praha 15 have no id here at all, which is the same fact from
-# the other side: they are city districts, not postal ones.
-#
-# The id had to be read off sreality's own search page. locality_district_id
-# is the parameter this scraper already sends for Prague; five rounds of
-# guessing its value failed silently, because this API answers a wrong id
-# rather than refusing it - locality_district_id=0 returned all 20,135
-# listings in the country. A wrong value and a missing feature look
-# identical here.
-DISTRICT_PRAHA_4 = 5004
-DISTRICT_PRAHA_10 = 5010
-AREA_DISTRICT_IDS: tuple[int, ...] = (DISTRICT_PRAHA_4, DISTRICT_PRAHA_10)
+# The city and area passes intentionally use the same whole-city filter.
+AREA_DISTRICT_IDS: tuple[int, ...] = DISTRICT_IDS
 
 PER_PAGE = 500
-# 500 * 200 = 100k rows per (category, district) combo - Praha alone is
-# ~5k per category per the reference source's own comment, so this is a
-# generous safety ceiling, not an expected depth.
+# 500 * 200 = 100k rows per (category, district) combo, a generous safety
+# ceiling for the Brno city scope.
 MAX_PAGES_SAFETY = 200
 
 

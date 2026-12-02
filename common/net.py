@@ -29,9 +29,9 @@ from common import robots as robots_rules
 # descriptive User-Agent stating this is personal, non-commercial market
 # monitoring. Replace the contact URL if you fork this for your own use.
 USER_AGENT = (
-    "PragueRealitySectorAnalysis/1.0 "
-    "(+https://github.com/zman-91/prague_reality_sector_analysis; "
-    "personal non-commercial real-estate market monitoring; hourly cron)"
+    "BrnoRealityScraper/1.0 "
+    "(+https://github.com/kuchejak/brno-reality-scraper; "
+    "personal non-commercial real-estate market monitoring)"
 )
 
 DEFAULT_TIMEOUT_S = 20
@@ -74,18 +74,8 @@ _robots_cache: dict[str, Optional[str]] = {}
 #                       site. There is therefore no robots-compliant
 #                       automated route to sreality's data.
 #
-# ROBOTS_OVERRIDE_HOSTS lists hosts whose robots.txt this project knowingly
-# does not treat as binding. That is a deliberate operator decision, not a
-# default: it is empty here, and is populated from the
-# SCRAPER_ROBOTS_OVERRIDE_HOSTS environment variable (see
-# .github/workflows/scrape.yml), so the choice is visible in one place, in
-# version control, and revocable by deleting one line.
-#
-# Where it is enabled, the project compensates by keeping its footprint far
-# below that of a crawler: it identifies itself honestly in the User-Agent
-# (no browser impersonation), waits 1-2s between requests, fetches each
-# listing's detail exactly once ever, runs a few times a day rather than
-# continuously, and never redistributes what it collects.
+# Brno's workflows leave ROBOTS_OVERRIDE_HOSTS empty. The environment
+# variable remains available for explicitly configured local runs.
 ROBOTS_OVERRIDE_HOSTS: set[str] = {
     host.strip().lower()
     for host in os.environ.get("SCRAPER_ROBOTS_OVERRIDE_HOSTS", "").split(",")

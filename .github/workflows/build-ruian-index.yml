@@ -30,6 +30,7 @@ permissions:
 
 jobs:
   guard:
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.BRNO_AUTOMATION_ENABLED == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -38,9 +39,9 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/checkout@v5
         with:
-          repository: ZMAN-91/prague_reality_sector_analysis
+          repository: kuchejak/brno-reality-data
           ssh-key: ${{ secrets.DATA_REPO_KEY }}
-          ref: claude/real-estate-market-scraper-1tgiei
+          ref: main
           path: store
       - uses: actions/setup-python@v6
         with:
@@ -54,7 +55,7 @@ jobs:
             echo "forced" >&2
           else
             python -m tools.ruian_due \
-              --index store/data/ruian_praha.csv.gz >> "$GITHUB_OUTPUT"
+              --index store/data/ruian_brno.csv.gz >> "$GITHUB_OUTPUT"
           fi
 
   build:
@@ -73,9 +74,9 @@ jobs:
       - name: Checkout the dataset
         uses: actions/checkout@v5
         with:
-          repository: ZMAN-91/prague_reality_sector_analysis
+          repository: kuchejak/brno-reality-data
           ssh-key: ${{ secrets.DATA_REPO_KEY }}
-          ref: claude/real-estate-market-scraper-1tgiei
+          ref: main
           path: store
 
       - name: Set up Python
@@ -100,7 +101,7 @@ jobs:
       - name: Build the index
         run: |
           python -m tools.build_ruian_index \
-            --out store/data/ruian_praha.csv.gz
+            --out store/data/ruian_brno.csv.gz
 
       - name: Fill in the house numbers across the whole history
         # The index is only useful applied. Done here rather than in the
@@ -111,6 +112,6 @@ jobs:
             --data-dir store/data --apply
 
       - name: Commit the index and the numbers
-        run: tools/commit_data.sh claude/real-estate-market-scraper-1tgiei "RUIAN address index"
+        run: tools/commit_data.sh main "RUIAN address index"
         env:
           DATA_ROOT: store

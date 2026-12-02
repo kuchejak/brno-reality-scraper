@@ -153,7 +153,7 @@ def test_main_leaves_alone_what_a_logged_city_walk_covered(tmp_path, capsys):
 
     data_dir = tmp_path / "data"; logs_dir = tmp_path / "logs"
     data_dir.mkdir(); logs_dir.mkdir()
-    (data_dir / "ruian_praha.csv.gz").write_bytes(b"")  # presence only; load is patched
+    (data_dir / "ruian_brno.csv.gz").write_bytes(b"")  # presence only; load is patched
     listing = {field: "" for field in LISTING_FIELDS}
     listing.update(sreality_row(last_seen_at="2026-09-25",
                                 property_type="byt", transaction_type="prodej"))

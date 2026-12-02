@@ -38,16 +38,12 @@ missing for 16% of points. Nearest-point is the only method the data supports.
 
 TWO NUMBERING SERIES, NOT ONE
 
-97.19% of Prague's address points carry a cislo popisne and 2.81% a cislo
-evidencni - a separate series, used for buildings that are not permanent
-dwellings. They are not interchangeable: evidencni 163 on U zakrutu is not
-house 163 on U zakrutu, it is a different building entirely.
-
-Measured, 18 of 5,652 matches land on one. That is 0.32%, and it is exactly
-the kind of small systematic wrongness that never gets noticed - the column
-looks populated and plausible. So cislo_typ carries the register's own label,
-"c.p." or "c.ev.", rather than this code deciding what the difference means
-or dropping the distinction.
+The register distinguishes cislo popisne and cislo evidencni, a separate
+series used for buildings that are not permanent dwellings. They are not
+interchangeable: the same number in each series identifies different
+buildings. So cislo_typ carries the register's own label ("c.p." or
+"c.ev.") rather than this code deciding what the difference means or
+dropping the distinction.
 
 The nearest point is still the nearest point. Preferring a cislo popisne
 further away would be substituting a different building for the right one,

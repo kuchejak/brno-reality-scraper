@@ -62,3 +62,4 @@ def test_the_fragment_has_no_document_skeleton():
     page = dashboard.render(data_of([row("2026-01-01", nabidka=10)]), fragment=True)
     assert not page.lstrip().lower().startswith("<!doctype")
     assert page.lstrip().startswith("<title>")
+    assert "Brněnský trh v grafech" in page

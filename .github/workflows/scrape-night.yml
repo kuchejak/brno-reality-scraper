@@ -4,7 +4,7 @@ on:
   schedule:
     # The small hours, every day. GitHub cron is UTC-only and has no notion
     # of a timezone, so this window is chosen to sit inside the night in both
-    # halves of the year: 00:00-02:45 UTC is 02:00-04:45 Prague in summer and
+    # halves of the year: 00:00-02:45 UTC is 02:00-04:45 Brno in summer and
     # 01:00-03:45 in winter.
     #
     # The waker does it properly - it computes the window in Europe/Prague
@@ -12,41 +12,25 @@ on:
     # for when it does not fire at all.
     #
     # The end of the window is what matters most. An attempt lands at :45 of
-    # the last hour and then runs its whole budget, so 02:45 plus 90 minutes
-    # is 04:15 UTC - before the hourly area passes resume in earnest, and
-    # well clear of the report and backup at 00:00 Monday. Measured, the pass
-    # itself is about an hour: the hourly city-wide sale walk takes 2187s and
-    # the city-wide rent walk 1385s, and this one drops sreality from both.
+    # the last hour and then gets its full 90-minute budget. Validate Brno run
+    # duration before enabling scheduled collection.
     - cron: "*/15 0-2 * * *"
   workflow_dispatch:
     inputs:
       transactions:
-        # Rent only. Sale runs hourly from scrape.yml with a different scope,
-        # so the two never share a run.
+        # Both sale and rent are collected in this city-wide pass.
         description: "Transaction types (prodej / pronajem)"
         required: false
         default: "prodej,pronajem"
       sources:
-        # Order matters and is deliberate: sreality first (the watched area,
-        # ~35 requests), then iDNES (a few hundred), then bezrealitky, which
-        # is by far the largest and therefore the one that should be the one
-        # cut short when the hour runs out. Sources are run in the order given.
-        # No sreality. The hourly pass already reads it, narrowed to the
-        # watched districts, and a city-wide sreality walk is the one thing
-        # this project has never done at any cadence: its robots.txt
-        # disallows everything, so the traffic it does take stays as small as
-        # the question allows.
+        # Only iDNES and bezrealitky are enabled by default because their
+        # published robots rules permit the requested paths.
         description: "Comma-separated sources to run, in the order they run"
         required: false
         default: "idnes,bezrealitky"
       max_seconds:
-        # Two hours for a pass measured at 59 minutes. This is city-wide
-        # across all three sources and gets one attempt a week, so a run cut
-        # short waits seven days for the remainder - the opposite of the
-        # hourly case, where being cut short costs an hour. The slack is the
-        # point; what caps it is that a pass starting at the end of the
-        # window must still be done before sale resumes at 05:00. See
-        # tests/test_workflows.py, which holds the two to each other.
+        # Keep the fetch budget bounded so late attempts finish before the
+        # morning workflows. Validate the Brno duration before enabling cron.
         description: "Wall-clock budget for fetching (seconds)"
         required: false
         default: "5400"
@@ -56,18 +40,10 @@ on:
         # even that for a one-off run.
         description: "Set to false to stay quiet even if no confirmation issue is open"
         required: false
-        default: "true"
+        default: "false"
       max_new_details:
-        # Measured on the first real pass: 5245 rent listings found, 1500
-        # details fetched, 2489 left without one because this cap ran out
-        # first - and the pass is weekly, so each of those waits seven days
-        # for its turn. At 1500 the backlog takes four weeks to clear.
-        #
-        # What caps the cap is the fetching budget. That pass used 4254s of
-        # 5400, of which about 1500 were the details themselves (one a
-        # second), so the sweep alone is roughly 2750s. 3000 details puts the
-        # pass near 5750s against a 7200s budget - a real margin, and the
-        # backlog gone in two weeks instead of four.
+        # Limit one-time detail requests while the Brno source volume is
+        # measured. Revisit this cap after end-to-end testing.
         description: "Cap on one-time detail fetches for newly-seen listings"
         required: false
         default: "3000"
@@ -80,7 +56,7 @@ on:
         default: "false"
 
 permissions:
-  contents: write
+  contents: read
   # Only for the success notification below; nothing else in this workflow
   # touches issues.
   issues: write
@@ -89,14 +65,15 @@ permissions:
 
 jobs:
   guard:
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.BRNO_AUTOMATION_ENABLED == 'true' }}
     # Two questions, and the pass starts only if both say yes.
     #
     #   1. Is the week's rent already in the dataset? (tools/rent_due.py)
     #   2. Is anything running, and did an attempt already start a pass in the
     #      last fifty minutes? (tools/scrape_guard.sh, as for the sale sweep)
     #
-    # The first is what rations a weekly job; the second only stops attempts
-    # from piling onto each other. It used to be the other way round - a
+    # The first checks whether the day's city pass is due; the second only
+    # stops attempts from piling onto each other. It used to be the other way round - a
     # six-day floor on the run history and nothing else - and that lost the
     # first Sunday it was asked to work: the floor measured from a manual test
     # run on the Wednesday, 3.7 days back, and stopped the pass in ten
@@ -119,9 +96,9 @@ jobs:
         # the window.
         uses: actions/checkout@v5
         with:
-          repository: ZMAN-91/prague_reality_sector_analysis
+          repository: kuchejak/brno-reality-data
           ssh-key: ${{ secrets.DATA_REPO_KEY }}
-          ref: claude/real-estate-market-scraper-1tgiei
+          ref: main
           path: store
           sparse-checkout: logs
           sparse-checkout-cone-mode: false
@@ -151,7 +128,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 150
     # One group for BOTH workflows. This pass writes the same listings.csv as
-    # the hourly sale run, so they must never overlap - two runs merging into
+    # the other scheduled scrape, so they must never overlap - two runs merging into
     # the same file would race and one would lose its work.
     concurrency:
       group: scrape-data
@@ -166,9 +143,9 @@ jobs:
         # with write access joins the two - see docs/rozdeleni.md.
         uses: actions/checkout@v5
         with:
-          repository: ZMAN-91/prague_reality_sector_analysis
+          repository: kuchejak/brno-reality-data
           ssh-key: ${{ secrets.DATA_REPO_KEY }}
-          ref: claude/real-estate-market-scraper-1tgiei
+          ref: main
           path: store
 
       - name: Is the city still unwalked today, now that it is our turn?
@@ -217,34 +194,6 @@ jobs:
           MAX_SECONDS: ${{ github.event.inputs.max_seconds || '5400' }}
           MAX_NEW_DETAILS: ${{ github.event.inputs.max_new_details || '3000' }}
           TRANSACTIONS: ${{ github.event.inputs.transactions || 'prodej,pronajem' }}
-          # ------------------------------------------------------------------
-          # THE ONE PLACE where this project stops treating a robots.txt as
-          # binding. Delete this line and strict compliance returns everywhere.
-          #
-          # Why only sreality: bezrealitky publishes a sitemap and permits its
-          # listing detail pages, so it is collected entirely through the route
-          # the site itself offers - no override needed, and none given. Its
-          # GraphQL host (api.bezrealitky.cz, "Disallow: /") is not touched.
-          #
-          # Reality.iDNES.cz needs no override either: "Allow: /" with only
-          # search-filter URL shapes disallowed, and VOP that are advertiser
-          # billing terms. Realingo and CeskeReality are deliberately NOT
-          # collected - realingo's terms forbid crawlers and scraping by
-          # name, CeskeReality's robots.txt is "Disallow: /" - so the only
-          # source this project overrides remains the one below.
-          #
-          # sreality has no such route: its robots.txt is "Disallow: /" for
-          # every agent that is not one of eighteen named search engines, so
-          # there is no compliant automated path to the data at all. This is an
-          # informed operator decision for personal, non-commercial market
-          # tracking with no redistribution, and it is paired with a footprint
-          # deliberately kept near a person's: an honest self-identifying
-          # User-Agent (no browser impersonation), 1-2s between requests, each
-          # listing's detail fetched once ever, and - the big one - reading the
-          # search index rather than one request per listing, which is the
-          # difference between ~30 requests an hour and ~12,000.
-          # See docs/robots/www.sreality.cz.robots.txt for the exact text.
-          SCRAPER_ROBOTS_OVERRIDE_HOSTS: "www.sreality.cz"
         run: |
           python run.py \
             --sources "$SOURCES" \
@@ -255,80 +204,9 @@ jobs:
             --data-dir store/data \
             --logs-dir store/logs
 
-      - name: Walk sreality city-wide - collect, lend coordinates, confirm what is still up
+      - name: Fill house numbers from the Brno address index
         if: steps.still_due.outputs.go == 'true'
-        # iDNES publishes no coordinates anywhere, and it is 64% of
-        # everything collected. Without one a listing gets no house number,
-        # no priority zone and no place on a map.
-        #
-        # sreality's search index carries them on every row, so this walks
-        # Prague's index - about 25 requests at 500 rows a page, no detail
-        # pages at all - and lends a coordinate to any iDNES row it can match
-        # to the same flat.
-        #
-        # The adverts it reads are also KEPT. They used not to be, on the
-        # reasoning that sreality is collected for the watched area
-        # deliberately - but the collection area does its work by deciding
-        # what to REQUEST, and these pages are requested either way.
-        # Dropping the rows afterwards saved sreality nothing and cost the
-        # dataset Prague's largest portal: measured at 41.7% of property
-        # episodes against iDNES's 69.9%, which made every cross-source
-        # comparison a comparison of coverage rather than of the market.
-        #
-        # Index rows only - GPS, area, disposition, price, locality, no
-        # description and no detail request. Replaying one archived city
-        # walk through the parser: 6,278 rows, 100% with coordinates.
-        #
-        # The same walk is also the only observer the sreality rows outside
-        # the watched belt have. 1,127 of them were left there by a retired
-        # city-wide rent pass; the hourly pass asks about two boroughs, so
-        # without this they would sit "active" for ever.
-        #
-        # Daily, here, because this is the pass that has just collected the
-        # night's new iDNES listings - so they are given coordinates in the
-        # same morning rather than waiting for the next one.
-        continue-on-error: true
-        env:
-          # Same single override as the scrape step above, for the same
-          # single host, and for a smaller footprint than one hourly pass:
-          # ~25 requests a day against the ~840 the hourly area passes
-          # already make. See tools/lend_gps_from_sreality.py.
-          SCRAPER_ROBOTS_OVERRIDE_HOSTS: "www.sreality.cz"
-        run: |
-          python -m tools.lend_gps_from_sreality \
-            --data-dir store/data --logs-dir store/logs --apply
-
-      - name: Re-examine the coordinates borrowed earlier (Mondays)
-        if: steps.still_due.outputs.go == 'true'
-        # Once a week, every coordinate borrowed from a sreality advert is
-        # matched again against that day's adverts. A pair, once made, was
-        # otherwise never looked at again: where exactly one candidate
-        # matched and it was the wrong flat, the row would keep a wrong
-        # coordinate - and so a wrong house number - for ever.
-        #
-        # Here, on the night into Monday, rather than in the weekly report
-        # where it used to be: it writes listings.csv, and only this pass and
-        # the hourly one hold the scrape-data lock that keeps two writers
-        # apart. It also lands before the report (05:00 Prague) and the
-        # archive (06:00), which is the point of doing it weekly at all.
-        #
-        # Never fails the night: an unreachable portal is a reason to keep
-        # last week's coordinates.
-        continue-on-error: true
-        env:
-          SCRAPER_ROBOTS_OVERRIDE_HOSTS: "www.sreality.cz"
-        run: |
-          if [ "$(TZ=Europe/Prague date +%u)" != "1" ]; then
-            echo "Not Monday in Prague - the re-examination is weekly."
-            exit 0
-          fi
-          python -m tools.lend_gps_from_sreality \
-            --data-dir store/data --logs-dir store/logs --repair --apply
-
-      - name: Fill house numbers for whatever just gained coordinates
-        if: steps.still_due.outputs.go == 'true'
-        # A borrowed coordinate is only worth having if it is used. The
-        # matcher is local and re-runnable, so this costs a second.
+        # The matcher is local and re-runnable, so this costs a second.
         continue-on-error: true
         run: |
           python -m tools.backfill_cislo --data-dir store/data --apply
@@ -365,7 +243,7 @@ jobs:
         # once. The script's header explains the two rules it enforces.
         env:
           DATA_ROOT: store
-        run: bash tools/commit_data.sh "claude/real-estate-market-scraper-1tgiei" "Nightly city scrape"
+        run: bash tools/commit_data.sh "main" "Nightly city scrape"
 
       - name: Check the dataset's quality has not collapsed
         if: steps.still_due.outputs.go == 'true'
@@ -406,10 +284,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          NOTIFY: ${{ github.event.inputs.notify_on_success }}
-          # Its own label: sharing one with the hourly sale run would mean
-          # an open sale confirmation silences the weekly rent one, and the
-          # rent run is the one you hear from least often.
+          NOTIFY: ${{ github.event.inputs.notify_on_success || 'false' }}
+          # Keep the transaction pass's confirmation separate from the
+          # regular area pass.
           LABEL: rent-scrape-ok
         run: |
           set -euo pipefail
@@ -423,7 +300,7 @@ jobs:
           # over a notification. Both calls are allowed to fail softly - a
           # missing confirmation must never turn a good run into a bad one.
           gh label create "$LABEL" --repo "$GITHUB_REPOSITORY" \
-            --description "Confirmation that a weekly rent scrape succeeded" \
+            --description "Confirmation that the Brno city scrape succeeded" \
             --color 0e8a16 >/dev/null 2>&1 || true
           OPEN=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open \
                    --label "$LABEL" --limit 1 --json number --jq 'length' 2>/dev/null || echo 0)
@@ -469,7 +346,7 @@ jobs:
           PY
           )
           BODY=$(printf '%s\n\n%s\n\n[Run log](%s)\n\n%s\n' \
-            "The weekly rent scrape finished successfully." "$SUMMARY" "$RUN_URL" \
+            "The Brno city scrape finished successfully." "$SUMMARY" "$RUN_URL" \
             "_Close this issue to acknowledge it. While it is open no further success notifications are sent; the next success after you close it opens a new one._")
           gh issue create \
             --title "Rent scrape succeeded - $(date -u +'%Y-%m-%d %H:%M UTC')" \

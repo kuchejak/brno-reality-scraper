@@ -20,7 +20,7 @@ def data_dir(tmp_path):
         row["lat"] = f"{entry['lat']:.6f}"
         row["lon"] = f"{entry['lon']:.6f}"
         rows.append(row)
-    build_ruian_index.write_index(rows, str(tmp_path / "ruian_praha.csv.gz"))
+    build_ruian_index.write_index(rows, str(tmp_path / "ruian_brno.csv.gz"))
     return tmp_path
 
 

@@ -83,8 +83,8 @@ DATASET = (
     # listing a house number, a postcode or a district, and the quality
     # watchdog's district cross-check would have nothing to check against.
     # 2.6 MB a week buys a restore that works the day it is restored.
-    "data/ruian_praha.csv.gz",
-    "data/ruian_praha.csv.gz.json",
+    "data/ruian_brno.csv.gz",
+    "data/ruian_brno.csv.gz.json",
     "logs",
     # The reports are not data - they are recomputed from the CSVs above and
     # could be rebuilt from a restore. They are in here anyway, because what
@@ -189,7 +189,7 @@ def build_manifest(root: Path, files: list[Path], now: datetime,
         "format": 1,
         "generated_at": now.astimezone(timezone.utc).isoformat(),
         # The week the archive HOLDS - the one that ended last Sunday in
-        # Prague - not the week it was built in. tools/backup_due.sh asks
+        # Europe/Prague local time - not the week it was built in. tools/backup_due.sh asks
         # about exactly this tag; when this said the current week instead,
         # Monday's archive went up as W40 while the guard kept finding W39's
         # stale mid-week file, answered "rebuild" on every attempt, and the
@@ -212,7 +212,7 @@ def build_manifest(root: Path, files: list[Path], now: datetime,
 
 
 RESTORE_TEXT = """\
-Prague reality - weekly dataset snapshot
+Brno reality - weekly dataset snapshot
 ========================================
 
 Week {week}, taken {generated_at} from commit {commit}.
@@ -237,7 +237,7 @@ data/listings.csv and data/observations/ if it is ever in doubt.
 
 
 def archive_name(week: str) -> str:
-    return f"prague-reality-{week}.tar.gz"
+    return f"brno-reality-{week}.tar.gz"
 
 
 def write_archive(root: Path, out_dir: Path, now: datetime | None = None,
@@ -257,7 +257,7 @@ def write_archive(root: Path, out_dir: Path, now: datetime | None = None,
         )
     manifest = build_manifest(root, files, now, current_commit(root))
     week = manifest["week"]
-    prefix = f"prague-reality-{week}"
+    prefix = f"brno-reality-{week}"
 
     out_dir.mkdir(parents=True, exist_ok=True)
     out_path = out_dir / archive_name(week)

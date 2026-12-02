@@ -21,7 +21,7 @@ from scrapers.bezrealitky import (
 def advert(**overrides):
     base = {
         "id": 1067272,
-        "uri": "1067272-nabidka-prodej-bytu-nurniho-praha",
+        "uri": "1067272-nabidka-prodej-bytu-nurniho-brno",
         "offerType": "PRODEJ",
         "estateType": "BYT",
         "disposition": "DISP_2_KK",
@@ -31,11 +31,11 @@ def advert(**overrides):
         "currency": "CZK",
         "description": "Hezky byt u parku.",
         "title": "Prodej bytu 2+kk",
-        "gps": {"lat": 50.04440, "lng": 14.47890},  # Sporilov, resolved
+        "gps": {"lat": 49.1951, "lng": 16.6068},  # Brno city centre
         "street": "Nurniho",
         "houseNumber": "12",
-        "city": "Praha",
-        "cityDistrict": "Praha 4 - Sporilov",
+        "city": "Brno",
+        "cityDistrict": "Brno-střed",
         "zip": "14100",
         "active": True,
     }
@@ -56,15 +56,15 @@ def test_parse_advert_happy_path():
     assert listing.area_m2 == 55.0
     assert listing.floor == 3
     assert listing.price == 6_500_000
-    assert listing.lat == 50.04440
-    assert listing.lon == 14.47890
+    assert listing.lat == 49.1951
+    assert listing.lon == 16.6068
     assert listing.in_target_area is True
-    assert listing.priority_zone is True  # Sporilov
+    assert listing.priority_zone is False
 
 
 def test_parse_advert_builds_a_real_address_not_a_slug_guess():
     listing = parse_advert(advert(), "https://example.com/x")
-    assert listing.address == "Nurniho 12, Praha 4 - Sporilov, Praha"
+    assert listing.address == "Nurniho 12, Brno-střed, Brno"
 
 
 def test_parse_advert_address_degrades_gracefully():
@@ -94,7 +94,7 @@ def test_parse_advert_survives_missing_gps():
     listing = parse_advert(advert(gps=None), "u")
     assert listing is not None
     assert listing.lat is None
-    assert listing.in_target_area is False
+    assert listing.in_target_area is True  # municipality field is Brno
 
 
 def test_parse_advert_tolerates_lon_instead_of_lng():
@@ -103,7 +103,7 @@ def test_parse_advert_tolerates_lon_instead_of_lng():
 
 
 def test_out_of_area_advert_is_flagged():
-    brno = parse_advert(advert(gps={"lat": 49.1951, "lng": 16.6068}), "u")
+    brno = parse_advert(advert(gps={"lat": 49.30, "lng": 16.55}, city="Kurim"), "u")
     assert brno.in_target_area is False
 
 
@@ -160,20 +160,20 @@ def test_extract_advert_json_returns_none_on_malformed_json():
 # --- the cheap pre-filter that keeps the request count sane ---------------
 
 
-def test_slug_prefilter_accepts_prague_and_the_surrounding_ring():
-    assert _is_probably_in_target_area("1067272-nabidka-prodej-bytu-mezilehla-praha")
-    assert _is_probably_in_target_area("1-nabidka-prodej-domu-jesenice")
-    assert _is_probably_in_target_area("2-nabidka-pronajem-bytu-roztoky")
+def test_slug_prefilter_accepts_brno():
+    assert _is_probably_in_target_area("1067272-nabidka-prodej-bytu-mezilehla-brno")
+    assert _is_probably_in_target_area("1-nabidka-prodej-domu-brno-stred")
+    assert _is_probably_in_target_area("2-nabidka-pronajem-bytu-brno")
 
 
 def test_slug_prefilter_rejects_far_away_cities():
-    assert not _is_probably_in_target_area("1050320-nabidka-prodej-bytu-rehorova-brno")
+    assert not _is_probably_in_target_area("1050320-nabidka-prodej-bytu-rehorova-kurim")
     assert not _is_probably_in_target_area("1045164-nabidka-prodej-bytu-ceskoslovenske-armady-tabor")
     assert not _is_probably_in_target_area("961801-nabidka-prodej-bytu-zamecky-vrch-karlovy-vary")
 
 
 def test_address_of_prefers_structured_fields_over_the_free_text_one():
-    assert _address_of({"street": "Nurniho", "city": "Praha", "address": "ignored"}) == "Nurniho, Praha"
+    assert _address_of({"street": "Nurniho", "city": "Brno", "address": "ignored"}) == "Nurniho, Brno"
     assert _address_of({"address": "Nejaka adresa"}) == "Nejaka adresa"
     assert _address_of({}) is None
 
@@ -184,22 +184,22 @@ from scrapers.bezrealitky import meta_from_url, presence_listing
 
 
 def test_meta_from_url_reads_id_type_and_offer_from_the_slug():
-    url = "https://www.bezrealitky.cz/nemovitosti-byty-domy/1067272-nabidka-prodej-bytu-nurmiho-praha"
+    url = "https://www.bezrealitky.cz/nemovitosti-byty-domy/1067272-nabidka-prodej-bytu-nurmiho-brno"
     assert meta_from_url(url) == ("1067272", "byt", "prodej")
 
-    rent_house = "https://www.bezrealitky.cz/nemovitosti-byty-domy/42-nabidka-pronajem-domu-sporilov-praha"
+    rent_house = "https://www.bezrealitky.cz/nemovitosti-byty-domy/42-nabidka-pronajem-domu-sporilov-brno"
     assert meta_from_url(rent_house) == ("42", "dum", "pronajem")
 
 
 def test_meta_from_url_returns_none_for_an_unreadable_slug():
-    assert meta_from_url("https://www.bezrealitky.cz/nemovitosti-byty-domy/7-nabidka-pozemku-praha") is None
+    assert meta_from_url("https://www.bezrealitky.cz/nemovitosti-byty-domy/7-nabidka-pozemku-brno") is None
     assert meta_from_url("https://www.bezrealitky.cz/vyhledat") is None
 
 
 def test_presence_listing_proves_life_without_claiming_content():
     """The point of a presence-only sighting: it keeps a listing alive under
     a tiered schedule without pretending to know its current price."""
-    url = "https://www.bezrealitky.cz/nemovitosti-byty-domy/1067272-nabidka-prodej-bytu-nurmiho-praha"
+    url = "https://www.bezrealitky.cz/nemovitosti-byty-domy/1067272-nabidka-prodej-bytu-nurmiho-brno"
     listing = presence_listing(url)
     assert listing is not None
     assert listing.presence_only is True
@@ -215,12 +215,12 @@ def test_presence_only_sighting_keeps_a_listing_active_without_logging_a_price()
     from run import merge_source
 
     listings, last_obs = {}, {}
-    full = parse_advert(advert(), "https://www.bezrealitky.cz/nemovitosti-byty-domy/1067272-nabidka-prodej-bytu-nurmiho-praha")
+    full = parse_advert(advert(), "https://www.bezrealitky.cz/nemovitosti-byty-domy/1067272-nabidka-prodej-bytu-nurmiho-brno")
     scopes = {("byt", "prodej")}
     merge_source("bezrealitky", [full], [], listings, last_obs, "2026-03-01T10:00:00+00:00", [], scopes)
     assert len(listings) == 1
 
-    presence = presence_listing("https://www.bezrealitky.cz/nemovitosti-byty-domy/1067272-nabidka-prodej-bytu-nurmiho-praha")
+    presence = presence_listing("https://www.bezrealitky.cz/nemovitosti-byty-domy/1067272-nabidka-prodej-bytu-nurmiho-brno")
     stats, obs, _ = merge_source(
         "bezrealitky", [presence], [], listings, last_obs, "2026-03-02T10:00:00+00:00", [], scopes
     )
@@ -240,7 +240,7 @@ def test_revisit_queue_is_ordered_least_recently_seen_first():
     the same head of the list every hour and never reach the tail."""
     from scrapers import bezrealitky as bz
 
-    urls = [f"https://www.bezrealitky.cz/nemovitosti-byty-domy/{n}-nabidka-prodej-bytu-praha" for n in range(1, 5)]
+    urls = [f"https://www.bezrealitky.cz/nemovitosti-byty-domy/{n}-nabidka-prodej-bytu-brno" for n in range(1, 5)]
     order = {urls[0]: "2026-03-05", urls[1]: "2026-03-01", urls[2]: "2026-03-09", urls[3]: "2026-03-03"}
 
     captured = {}
@@ -279,7 +279,7 @@ def test_new_listings_in_the_watched_area_are_fetched_before_the_rest():
     from common import collection_area
 
     assert collection_area.name_suggests_area(
-        "https://www.bezrealitky.cz/nemovitosti-byty-domy/1-nabidka-prodej-bytu-nurmiho-praha")
+        "https://www.bezrealitky.cz/nemovitosti-byty-domy/1-nabidka-prodej-bytu-nurmiho-brno")
     assert not collection_area.name_suggests_area(
         "https://www.bezrealitky.cz/nemovitosti-byty-domy/2-nabidka-prodej-bytu-modrany-praha")
 
@@ -301,10 +301,10 @@ def test_an_area_of_zero_is_no_area():
 # --- adverts the dataset leaves out (decided 2026-10-05) ----------------------
 
 
-def test_flatio_and_outside_prague_are_excluded_by_the_portal_s_own_word():
+def test_flatio_is_excluded_but_isprague_does_not_apply_to_brno():
     from scrapers.bezrealitky import exclusion_of
     assert exclusion_of(advert(type="FLATIO")) == "flatio"
-    assert exclusion_of(advert(isPrague=False)) == "mimo-prahu"
+    assert exclusion_of(advert(isPrague=False)) == None
     assert exclusion_of(advert()) is None
     assert exclusion_of(advert(isPrague=None)) is None, "not saying is not saying no"
     listing = parse_advert(advert(type="FLATIO"), "https://www.bezrealitky.cz/nemovitosti-byty-domy/1-x")
@@ -338,7 +338,7 @@ def _run_fetch_all(urls, adverts, excluded, known=()):
 def test_an_excluded_advert_is_remembered_and_never_read_again():
     """Unstored, every excluded advert would look new every hour and jump
     the queue - some 460 wasted requests an hour."""
-    url = lambda n: f"https://www.bezrealitky.cz/nemovitosti-byty-domy/{n}-nabidka-pronajem-bytu-praha"
+    url = lambda n: f"https://www.bezrealitky.cz/nemovitosti-byty-domy/{n}-nabidka-pronajem-bytu-brno"
     adverts = {"1": advert(id=1, offerType="PRONAJEM", type="FLATIO"),
                "2": advert(id=2, offerType="PRONAJEM")}
     excluded = {}
@@ -352,7 +352,7 @@ def test_an_excluded_advert_is_remembered_and_never_read_again():
 
 
 def test_the_memory_forgets_what_the_sitemap_no_longer_lists():
-    url = lambda n: f"https://www.bezrealitky.cz/nemovitosti-byty-domy/{n}-nabidka-pronajem-bytu-praha"
-    excluded = {"1": "flatio", "9": "mimo-prahu"}
+    url = lambda n: f"https://www.bezrealitky.cz/nemovitosti-byty-domy/{n}-nabidka-pronajem-bytu-brno"
+    excluded = {"1": "flatio", "9": None}
     _run_fetch_all([url(1)], {"1": advert(id=1)}, excluded)
     assert excluded == {"1": "flatio"}

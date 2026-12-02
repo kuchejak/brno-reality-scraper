@@ -36,35 +36,25 @@ on:
   workflow_dispatch:
     inputs:
       transactions:
-        # Both. Rent used to have its own weekly workflow with a different
-        # scope; it does not any more - it rides this area pass and the
-        # nightly city pass, so it is seen every three hours instead of once a
-        # week. See the schedule note above.
+        # Sale and rent share the same Brno city pass.
         description: "Transaction types (prodej / pronajem)"
         required: false
         default: "prodej,pronajem"
       sources:
-        # Order matters and is deliberate: sreality first (the watched area,
-        # ~35 requests), then iDNES (a few hundred), then bezrealitky, which
-        # is by far the largest and therefore the one that should be the one
-        # cut short when the hour runs out. Sources are run in the order given.
+        # Only iDNES and bezrealitky are enabled by default because their
+        # published robots rules permit the requested paths.
         description: "Comma-separated sources to run, in the order they run"
         required: false
-        default: "sreality,idnes,bezrealitky"
+        default: "idnes,bezrealitky"
       max_seconds:
         # 40 minutes, and the headroom is the point, not caution.
         #
-        # The schedule fires hourly and the concurrency group serialises runs
-        # rather than overlapping them, so any run that regularly exceeds the
-        # hour does not just finish late - it pushes the next one back, which
-        # pushes the one after that, and the queue never recovers. A run has
-        # to fit inside its hour with room for the job's other work
-        # (dependencies, the test suite, the CSV export, the commit).
+        # Schedule attempts arrive every fifteen minutes; the guard rations
+        # real sweeps to the configured three-hour cadence. Keep the fetch
+        # budget below the job timeout so export and commit have room.
         #
-        # Measured, at one request a second: bezrealitky's Prague set is 1727
-        # listings (~29 min), sreality's watched area ~35 requests (~1 min),
-        # iDNES a few hundred (~4 min). About 34 minutes of fetching, so 40
-        # is a real budget with real slack - not a number that merely fits.
+        # This 40-minute budget is carried over from the upstream workflow;
+        # validate the Brno run duration before enabling scheduled collection.
         #
         # Kept at 40 when the cadence went to three hours (2026-10-05): the
         # night pass can start within the hour after an area pass, and the
@@ -78,7 +68,7 @@ on:
         # even that for a one-off run.
         description: "Set to false to stay quiet even if no confirmation issue is open"
         required: false
-        default: "true"
+        default: "false"
       max_new_details:
         description: "Cap on one-time detail fetches for newly-seen listings"
         required: false
@@ -101,7 +91,7 @@ on:
         default: "false"
 
 permissions:
-  contents: write
+  contents: read
   # Only for the success notification below; nothing else in this workflow
   # touches issues.
   issues: write
@@ -110,6 +100,7 @@ permissions:
 
 jobs:
   guard:
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.BRNO_AUTOMATION_ENABLED == 'true' }}
     # Deliberately OUTSIDE the scrape-data concurrency group. This job has to
     # be able to run and say "no" while a scrape is in progress; inside the
     # group it would queue behind that scrape and then wake to find the coast
@@ -165,9 +156,9 @@ jobs:
         # with write access joins the two - see docs/rozdeleni.md.
         uses: actions/checkout@v5
         with:
-          repository: ZMAN-91/prague_reality_sector_analysis
+          repository: kuchejak/brno-reality-data
           ssh-key: ${{ secrets.DATA_REPO_KEY }}
-          ref: claude/real-estate-market-scraper-1tgiei
+          ref: main
           path: store
 
       - name: Set up Python
@@ -193,38 +184,10 @@ jobs:
         # "Fail job if scrape reported errors").
         continue-on-error: true
         env:
-          SOURCES: ${{ github.event.inputs.sources || 'sreality,idnes,bezrealitky' }}
+          SOURCES: ${{ github.event.inputs.sources || 'idnes,bezrealitky' }}
           MAX_SECONDS: ${{ github.event.inputs.max_seconds || '2400' }}
           MAX_NEW_DETAILS: ${{ github.event.inputs.max_new_details || '400' }}
           TRANSACTIONS: ${{ github.event.inputs.transactions || 'prodej,pronajem' }}
-          # ------------------------------------------------------------------
-          # THE ONE PLACE where this project stops treating a robots.txt as
-          # binding. Delete this line and strict compliance returns everywhere.
-          #
-          # Why only sreality: bezrealitky publishes a sitemap and permits its
-          # listing detail pages, so it is collected entirely through the route
-          # the site itself offers - no override needed, and none given. Its
-          # GraphQL host (api.bezrealitky.cz, "Disallow: /") is not touched.
-          #
-          # Reality.iDNES.cz needs no override either: "Allow: /" with only
-          # search-filter URL shapes disallowed, and VOP that are advertiser
-          # billing terms. Realingo and CeskeReality are deliberately NOT
-          # collected - realingo's terms forbid crawlers and scraping by
-          # name, CeskeReality's robots.txt is "Disallow: /" - so the only
-          # source this project overrides remains the one below.
-          #
-          # sreality has no such route: its robots.txt is "Disallow: /" for
-          # every agent that is not one of eighteen named search engines, so
-          # there is no compliant automated path to the data at all. This is an
-          # informed operator decision for personal, non-commercial market
-          # tracking with no redistribution, and it is paired with a footprint
-          # deliberately kept near a person's: an honest self-identifying
-          # User-Agent (no browser impersonation), 1-2s between requests, each
-          # listing's detail fetched once ever, and - the big one - reading the
-          # search index rather than one request per listing, which is the
-          # difference between ~30 requests an hour and ~12,000.
-          # See docs/robots/www.sreality.cz.robots.txt for the exact text.
-          SCRAPER_ROBOTS_OVERRIDE_HOSTS: "www.sreality.cz"
         run: |
           python run.py \
             --sources "$SOURCES" \
@@ -253,7 +216,7 @@ jobs:
         # once. The script's header explains the two rules it enforces.
         env:
           DATA_ROOT: store
-        run: bash tools/commit_data.sh "claude/real-estate-market-scraper-1tgiei" "Scrape run"
+        run: bash tools/commit_data.sh "main" "Scrape run"
 
       - name: Check the collection's health
         # Runs even when the scrape failed: a failed run still has something
@@ -281,7 +244,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          NOTIFY: ${{ github.event.inputs.notify_on_success }}
+          NOTIFY: ${{ github.event.inputs.notify_on_success || 'false' }}
           LABEL: scrape-ok
         run: |
           set -euo pipefail

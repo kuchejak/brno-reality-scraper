@@ -260,7 +260,7 @@ def main(argv=None) -> int:
         print(f"No listings at {data_dir / 'listings.csv'}.", file=sys.stderr)
         return 1
 
-    index_path = data_dir / "ruian_praha.csv.gz"
+    index_path = data_dir / "ruian_brno.csv.gz"
     index = ruian.Index.load(str(index_path)) if index_path.exists() else None
     if index is None:
         print("No address index yet; the district cross-check is skipped.")

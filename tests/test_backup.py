@@ -137,7 +137,7 @@ def test_a_manifest_is_written_beside_the_archive(repo):
     """So the release page shows what is in there without anyone downloading
     a tarball to find out."""
     path, manifest = build(repo)
-    beside = path.parent / "prague-reality-2026-W38.manifest.json"
+    beside = path.parent / "brno-reality-2026-W38.manifest.json"
     assert json.loads(beside.read_text(encoding="utf-8"))["counts"] == manifest["counts"]
 
 
@@ -229,7 +229,7 @@ def test_the_week_is_the_one_that_ended(repo):
     monday = datetime(2027, 1, 4, 5, 30, tzinfo=timezone.utc)
     path, manifest = backup.write_archive(repo, repo / "backup", now=monday)
     assert manifest["week"] == "2026-W53"
-    assert path.name == "prague-reality-2026-W53.tar.gz"
+    assert path.name == "brno-reality-2026-W53.tar.gz"
 
 
 @pytest.mark.parametrize("now", [
@@ -270,7 +270,7 @@ def test_the_cli_reports_failure_with_a_non_zero_exit(tmp_path, capsys):
 
 def test_the_cli_builds_and_verifies_in_one_go(repo):
     assert backup.main(["--root", str(repo), "--out", str(repo / "backup")]) == 0
-    assert (repo / "backup/prague-reality-2026-W38.tar.gz").exists() or \
+    assert (repo / "backup/brno-reality-2026-W38.tar.gz").exists() or \
         list((repo / "backup").glob("*.tar.gz")), "no archive was written"
 
 
@@ -308,15 +308,15 @@ def test_the_address_index_travels_with_the_dataset(repo):
     the collection goes on for up to three weeks - until the monthly build
     on days 1-7 - unable to give a new listing a house number, a postcode or
     a district, and the district cross-check has nothing to check against."""
-    with gzip.open(repo / "data/ruian_praha.csv.gz", "wb") as f:
+    with gzip.open(repo / "data/ruian_brno.csv.gz", "wb") as f:
         f.write(b"kod_adm,ulice,cislo_domovni\n1,nurmiho,1\n")
-    (repo / "data/ruian_praha.csv.gz.json").write_text('{"points": 1}', encoding="utf-8")
+    (repo / "data/ruian_brno.csv.gz.json").write_text('{"points": 1}', encoding="utf-8")
     build(repo)
     archive = next((repo / "backup").glob("*.tar.gz"))
     with tarfile.open(archive, "r:gz") as tar:
         names = {n.split("/", 1)[1] for n in tar.getnames() if "/" in n}
-    assert "data/ruian_praha.csv.gz" in names
-    assert "data/ruian_praha.csv.gz.json" in names
+    assert "data/ruian_brno.csv.gz" in names
+    assert "data/ruian_brno.csv.gz.json" in names
 
 
 def test_a_tree_without_the_address_index_still_backs_up(repo):

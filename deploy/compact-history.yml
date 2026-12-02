@@ -37,6 +37,7 @@ permissions:
 
 jobs:
   compact:
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.BRNO_AUTOMATION_ENABLED == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -49,7 +50,7 @@ jobs:
       - name: Checkout the code
         uses: actions/checkout@v5
         with:
-          repository: ZMAN-91/prague-reality-scraper
+          repository: kuchejak/brno-reality-scraper
           path: code
 
       - name: Compact
@@ -57,6 +58,6 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           DRY_RUN: ${{ (github.event_name == 'schedule' || github.event.inputs.confirm == 'yes') && '0' || '1' }}
         run: |
-          git config user.name "prague-reality-scraper-bot"
+          git config user.name "brno-reality-scraper-bot"
           git config user.email "actions@users.noreply.github.com"
           bash code/tools/compact_history.sh "${GITHUB_REF_NAME}"

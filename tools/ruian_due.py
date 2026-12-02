@@ -1,6 +1,6 @@
 """Does the address index need rebuilding?
 
-    python -m tools.ruian_due --index store/data/ruian_praha.csv.gz
+    python -m tools.ruian_due --index store/data/ruian_brno.csv.gz
     -> prints "go=true" or "go=false" for $GITHUB_OUTPUT
 
 Asks the artifact, not the schedule. Every guard in this project works this

@@ -69,22 +69,16 @@ OFFER_TYPE_TO_TRANSACTION = {"PRODEJ": "prodej", "PRONAJEM": "pronajem"}
 ESTATE_TYPE_TO_PROPERTY = {"BYT": "byt", "DUM": "dum"}
 
 # Sitemap URLs look like:
-#   /nemovitosti-byty-domy/1067272-nabidka-prodej-bytu-mezilehla-praha
+#   /nemovitosti-byty-domy/1067272-nabidka-prodej-bytu-cejl-brno
 # The slug carries the offer type, estate type and locality, which is enough
 # to skip everything outside the target area without fetching it at all -
 # the single biggest lever on this scraper's request count.
 _SLUG_RE = re.compile(r"/nemovitosti-byty-domy/(\d+)-([a-z0-9\-]+)$", re.I)
 
-# Locality tokens that mean "worth fetching". Prague itself plus the ring of
-# municipalities the bounding box covers; the authoritative geography check
-# still happens on real GPS after parsing (common/geo.is_in_target_area) -
-# this is only a cheap pre-filter to avoid fetching Brno.
+# Brno in a slug means "worth fetching". This is only a cheap pre-filter;
+# the advert's municipality and GPS boundary are checked after parsing.
 TARGET_SLUG_TOKENS = (
-    "praha", "modrany", "chodov", "haje", "letnany", "zbraslav", "ricany",
-    "jesenice", "pruhonice", "cestlice", "dolni-brezany", "zdiby", "klecany",
-    "roztoky", "horomerice", "cernosice", "jinocany", "hostivice", "rudna",
-    "jirny", "sulice", "vestec", "psary", "mnisek", "kamenice", "brandys",
-    "celakovice", "uvaly", "sestajovice", "zelenec", "mratin", "vodochody",
+    "brno",
 )
 
 SITEMAP_NS = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
@@ -338,6 +332,12 @@ def parse_advert(advert: dict, url: str) -> Optional[NormalizedListing]:
     listing.priority_zone = is_priority_zone(lat, lon)
     listing.attributes = attributes.from_bezrealitky(advert)
     listing.excluded = exclusion_of(advert)
+    # isPrague is irrelevant to a Brno collection. Prefer the portal's stable
+    # municipality field when GPS is absent, but never let a nearby town in.
+    city = advert.get("city")
+    municipality_is_brno = isinstance(city, str) and city.strip().casefold() == "brno"
+    if municipality_is_brno and (lat is None or lon is None):
+        listing.in_target_area = True
     if listing.excluded:
         listing.in_target_area = False
     return listing
@@ -346,13 +346,8 @@ def parse_advert(advert: dict, url: str) -> Optional[NormalizedListing]:
 #: Why an advert is left out of the dataset altogether, by the value the
 #: portal itself gives. Decided 2026-10-05 after the inventory:
 #:
-#: FLATIO   mid-term lets syndicated from flatio.cz - rooms as often as flats,
-#:          priced with fees, no floor area. 342 of them were 23 % of
-#:          bezrealitky's rentals and moved the median Prague rent by +1.5 %.
-#: mimo-prahu  bezrealitky reaches into the ring of towns around Prague
-#:          (Ricany, Uvaly, Brandys...); sreality and iDNES are Prague only,
-#:          so these mixed another market into Prague's figures. The portal
-#:          says so itself: isPrague is false on 116 of 2 608 adverts.
+#: FLATIO   mid-term lets syndicated from flatio.cz, which remain outside
+#:          this collector's residential sale/rent market scope.
 EXCLUDED_TYPES = {"FLATIO": "flatio"}
 
 
@@ -360,8 +355,6 @@ def exclusion_of(advert: dict) -> Optional[str]:
     reason = EXCLUDED_TYPES.get(str(advert.get("type") or "").upper())
     if reason:
         return reason
-    if advert.get("isPrague") is False:
-        return "mimo-prahu"
     return None
 
 

@@ -62,6 +62,7 @@ from __future__ import annotations
 
 import html as html_module
 import re
+import unicodedata
 from typing import Iterable, Optional
 
 import requests
@@ -74,11 +75,11 @@ from common.schema import NormalizedListing, safe_float, safe_int
 SOURCE_NAME = "idnes"
 
 BASE = "https://reality.idnes.cz"
-# Flats only, Prague only. Both are part of the URL rather than a query
+# Flats only, Brno only. Both are part of the URL rather than a query
 # parameter, which keeps us clear of every pattern robots.txt disallows.
 SEARCH_URLS = {
-    ("byt", "prodej"): f"{BASE}/s/prodej/byty/praha/",
-    ("byt", "pronajem"): f"{BASE}/s/pronajem/byty/praha/",
+    ("byt", "prodej"): f"{BASE}/s/prodej/byty/brno/",
+    ("byt", "pronajem"): f"{BASE}/s/pronajem/byty/brno/",
 }
 
 # The watched area, as the branches of the search tree that hold it.
@@ -102,7 +103,7 @@ SEARCH_URLS = {
 # rather than by address, and they are not lost - the nightly city-wide pass
 # picks them up. That division is the whole design: the narrow branches keep
 # the hourly pass small, and the nightly pass is what keeps them honest.
-AREA_BRANCHES = ("praha-4", "praha-10")
+AREA_BRANCHES: tuple[str, ...] = ()  # Both modes cover the full Brno city scope.
 
 
 def search_url(property_type: str, transaction_type: str,
@@ -112,7 +113,7 @@ def search_url(property_type: str, transaction_type: str,
     if not branch:
         return base
     # ".../byty/praha/" -> ".../byty/praha-10/"
-    return base.rsplit("praha/", 1)[0] + f"{branch}/"
+    return base.rsplit("brno/", 1)[0] + f"{branch}/"
 
 # Listing links are the only reliable anchor in the markup: a 24-character
 # hex id at the end of a /detail/<transaction>/<type>/<locality>/ path.
@@ -224,10 +225,19 @@ def parse_card(block: str) -> Optional[NormalizedListing]:
     )
     # No coordinates from this source at all (see the module docstring), so
     # geography comes from the address text and nothing pretends otherwise.
-    listing.in_target_area = True  # the search URL is already Prague-only
-    listing.priority_zone = collection_area.name_suggests_area(address)
+    listing.in_target_area = address_is_brno(address)
+    listing.priority_zone = False
     listing.extra["placed_by"] = "address"
     return listing
+
+
+def address_is_brno(address: Optional[str]) -> bool:
+    """Accept only cards whose locality explicitly identifies statutory Brno."""
+    if not address:
+        return False
+    folded = unicodedata.normalize("NFKD", address.casefold())
+    folded = "".join(c for c in folded if not unicodedata.combining(c))
+    return bool(re.search(r"\bbrno\b(?!-venkov)", folded))
 
 
 def parse_search_page(html: str) -> list:
@@ -384,8 +394,8 @@ def parse_og_description(text: str, url: str) -> Optional[NormalizedListing]:
         address=address,
         description=description,
     )
-    listing.in_target_area = True
-    listing.priority_zone = collection_area.name_suggests_area(address)
+    listing.in_target_area = address_is_brno(address)
+    listing.priority_zone = False
     listing.extra["placed_by"] = "address"
     return listing
 

@@ -17,7 +17,6 @@ on:
         type: choice
         options:
           - all
-          - exclude-bezrealitky
           - backfill-attributes
       apply:
         description: "Write and commit (false = report only)"
@@ -41,9 +40,9 @@ jobs:
       - name: Checkout the dataset
         uses: actions/checkout@v5
         with:
-          repository: ZMAN-91/prague_reality_sector_analysis
+          repository: kuchejak/brno-reality-data
           ssh-key: ${{ secrets.DATA_REPO_KEY }}
-          ref: claude/real-estate-market-scraper-1tgiei
+          ref: main
           path: store
 
       - name: Set up Python
@@ -57,14 +56,6 @@ jobs:
 
       - name: Run tests
         run: python -m pytest -q
-
-      - name: Remove excluded bezrealitky adverts (FLATIO, outside Prague)
-        if: ${{ github.event.inputs.task == 'all' || github.event.inputs.task == 'exclude-bezrealitky' }}
-        env:
-          APPLY: ${{ github.event.inputs.apply }}
-        run: |
-          python -m tools.exclude_bezrealitky --data-dir store/data \
-            $([ "$APPLY" = "true" ] && echo --apply)
 
       - name: Fill the attribute columns from the raw archive
         if: ${{ github.event.inputs.task == 'all' || github.event.inputs.task == 'backfill-attributes' }}
@@ -85,4 +76,4 @@ jobs:
         if: ${{ github.event.inputs.apply == 'true' }}
         env:
           DATA_ROOT: store
-        run: bash tools/commit_data.sh claude/real-estate-market-scraper-1tgiei "Data maintenance (${{ github.event.inputs.task }})"
+        run: bash tools/commit_data.sh main "Data maintenance (${{ github.event.inputs.task }})"

@@ -154,7 +154,7 @@ def main(argv=None) -> int:
     data_dir = Path(args.data_dir)
     logs_dir = Path(args.logs_dir) if args.logs_dir else data_dir.parent / "logs"
 
-    index_path = data_dir / "ruian_praha.csv.gz"
+    index_path = data_dir / "ruian_brno.csv.gz"
     if not index_path.exists():
         print(f"No address index at {index_path}; cannot tell which rows the "
               "walk covered.", file=sys.stderr)

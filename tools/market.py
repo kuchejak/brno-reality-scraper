@@ -28,7 +28,7 @@ rather than left for the reader to fall into.
 THE TWO ARTEFACTS
 
 *Left censoring.* Nothing can be older than the dataset. On day two, "median
-days on market" was 1 - not because Prague sells flats in a day but because
+days on market" was 1 - not because Brno sells flats in a day but because
 that is as far back as the record goes. Duration metrics stay wrong for as
 long as the typical listing lives, which here is months. `uplnost_dnu` says
 how many days of history a figure had to work with; until it passes the
@@ -374,7 +374,7 @@ def daily(rows: list[dict], today: Optional[date] = None,
     #
     # It is right for a day that is over and wrong for the one in progress,
     # and nothing in the numbers says which is which. So the row says.
-    # Prague's today, matching the days the series is bucketed into. Under
+    # Europe/Prague's today, matching the days the series is bucketed into. Under
     # UTC, between 22:00 and midnight local time this said "yesterday" about
     # a day that had already ended here, and marked the current day complete
     # two hours early.
@@ -510,7 +510,7 @@ def summary(series: list[dict], window: int = 30) -> list[dict]:
 
 
 def collected_days(logs_dir: Path) -> Optional[set]:
-    """The Prague days on which the whole city was walked, from the run log.
+    """The local days on which the whole city was walked, from the run log.
 
     Every day before the first logged night pass counts as walked: the
     collection then was city-wide every hour, so the question did not arise.

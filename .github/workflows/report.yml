@@ -7,7 +7,7 @@ name: Weekly report
 # page that changes hourly in a market that turns over in months is a page
 # that trains you to ignore it. Weekly matches the slowest thing it measures.
 #
-# Monday 06:00 UTC = 08:00 Prague: after the Sunday rent pass and its backup,
+# Monday 06:00 UTC = 08:00 Brno: after the Sunday rent pass and its backup,
 # so the week's report is the first thing about a complete week.
 
 on:
@@ -16,10 +16,10 @@ on:
     # the nightly city-wide pass has just finished and the dataset for the
     # week is complete.
     #
-    # GitHub cron is UTC-only. 00:00 Monday UTC is 02:00 Prague in summer and
+    # GitHub cron is UTC-only. 00:00 Monday UTC is 02:00 Brno in summer and
     # 01:00 in winter, and either way it is the first moment the week is
-    # actually over: the dataset's days are Prague days, so a report at
-    # midnight Prague would find Sunday still open and cover a week ending
+    # actually over: the dataset's days are Brno days, so a report at
+    # midnight Brno would find Sunday still open and cover a week ending
     # Saturday. Two hours later costs nothing and gets the whole week.
     #
     # Tuesday is not a second edition. Both days ask for the week that ended
@@ -36,11 +36,12 @@ permissions:
   contents: read
 
 env:
-  DATA_REPO: ZMAN-91/prague_reality_sector_analysis
-  DATA_BRANCH: claude/real-estate-market-scraper-1tgiei
+  DATA_REPO: kuchejak/brno-reality-data
+  DATA_BRANCH: main
 
 jobs:
   due:
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.BRNO_AUTOMATION_ENABLED == 'true' }}
     # Asks REPORT.md when it was last written. The scrape guard tells a real
     # run from a refusal by duration; here those are thirty seconds and
     # fifteen, and a rule with that little daylight would one day call a real
@@ -56,9 +57,9 @@ jobs:
       - name: Checkout the dataset
         uses: actions/checkout@v5
         with:
-          repository: ZMAN-91/prague_reality_sector_analysis
+          repository: kuchejak/brno-reality-data
           ssh-key: ${{ secrets.DATA_REPO_KEY }}
-          ref: claude/real-estate-market-scraper-1tgiei
+          ref: main
           path: store
 
       - name: Set up Python
@@ -98,13 +99,6 @@ jobs:
 
       - name: Run tests
         run: python -m pytest -q
-
-      # The weekly re-examination of borrowed coordinates used to run here.
-      # It writes listings.csv, and this workflow is not in the scrape-data
-      # group, so it could overlap an hourly sweep and the later commit of the
-      # two would overwrite the other's rows. It now runs in Monday's nightly
-      # pass (scrape-night.yml), which holds that lock and finishes before
-      # this report and the archive.
 
       - name: Check the dataset's quality has not collapsed
         # AFTER the commit, deliberately. A quality fault is a reason to look

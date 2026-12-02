@@ -139,18 +139,18 @@ def _fill_district_from_street(row: dict, index, stats: Counter) -> bool:
     says nothing rather than guessing, because a guessed district would go
     into the same column as a stated one and there would be no way back.
 
-    And only for a listing in Prague. The register loaded here is Prague's,
-    so a street name it recognises means "Prague has a street by that name",
+    And only for a listing in Brno. The register loaded here is Brno's,
+    so a street name it recognises means "Brno has a street by that name",
     not "this flat is on it". Measured before that condition was added: of
     42 districts this supplied, 36 were wrong - a flat on Zitna in Hostivice
     was placed in Nove Mesto, one on Riegrova in Cernosice in Klanovice, one
-    on Kralupska in Brandys nad Labem in Ruzyne. bezrealitky sweeps Prague
-    AND the ring of towns around it, and street names repeat out there.
+    on Kralupska in Brandys nad Labem in Ruzyne. The portal may include
+    places outside the municipality, and street names repeat out there.
     """
     if (row.get("mestska_cast") or "").strip():
         return False
-    if (row.get("obec") or "").strip() != "Praha":
-        stats["outside Prague, so the register cannot place it"] += 1
+    if (row.get("obec") or "").strip() != "Brno":
+        stats["outside Brno, so the register cannot place it"] += 1
         return False
     ulice = (row.get("ulice") or "").strip()
     if not ulice:
@@ -186,8 +186,8 @@ def _fold_keep_case(value: str) -> str:
 def _cross_check(row: dict, register_row: dict, districts: Counter) -> None:
     """Does the register put this building in the district the portal named?
 
-    The portal says either a cadastral district ("Zabehlice") or a borough
-    ("Praha 10"), and the register carries both, so either counts as
+    The portal says a cadastral district, and the register carries it, so it
+    counts as
     agreement. Folded on both sides - the register keeps its diacritics, and
     comparing "vysocany" against "Vysocany" without folding reports every
     single row as a disagreement. It did, the first time this was measured by
@@ -286,13 +286,13 @@ def main(argv=None) -> int:
     parser.add_argument("--data-dir", default=str(storage.DATA_DIR))
     parser.add_argument("--index", default=None,
                         help="the gzipped index; defaults to "
-                             "<data-dir>/ruian_praha.csv.gz")
+                             "<data-dir>/ruian_brno.csv.gz")
     parser.add_argument("--apply", action="store_true")
     args = parser.parse_args(argv)
 
     data_dir = Path(args.data_dir)
     index_path = Path(args.index) if args.index \
-        else data_dir / "ruian_praha.csv.gz"
+        else data_dir / "ruian_brno.csv.gz"
     if not index_path.exists():
         print(f"No address index at {index_path}. Build it with "
               "tools.build_ruian_index first.", file=sys.stderr)

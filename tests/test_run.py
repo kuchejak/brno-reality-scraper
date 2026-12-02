@@ -359,15 +359,12 @@ def test_sources_run_in_the_order_they_are_given():
     assert captured == ["sreality", "idnes", "bezrealitky"]
 
 
-def test_the_default_source_order_puts_the_biggest_source_last():
-    import argparse
+def test_the_default_sources_are_enabled_in_brno():
     import run as run_module
 
-    parser = argparse.ArgumentParser()
-    # Mirrors the real default rather than asserting on a literal elsewhere.
     import inspect
     source = inspect.getsource(run_module)
-    assert 'default="sreality,idnes,bezrealitky"' in source
+    assert 'default="idnes,bezrealitky"' in source
 
 
 # --- "price on request" ------------------------------------------------------

@@ -42,12 +42,19 @@ set -euo pipefail
 
 NOW="${NOW:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
 TODAY="${NOW:0:10}"
-# The week that has ENDED, in Prague. `date -u +%G-W%V` names the week the
+# The week that has ENDED, in Europe/Prague local time. `date -u +%G-W%V` names the week the
 # run is in, which on Monday is the new one - six days of which have not
 # happened yet.
-TODAY_PRAGUE="$(TZ=Europe/Prague date -d "$NOW" +%F 2>/dev/null || TZ=Europe/Prague date +%F)"
-CLOSED_SUNDAY="$(date -d "$TODAY_PRAGUE -$(date -d "$TODAY_PRAGUE" +%u) days" +%F)"
-TAG="backup-$(date -d "$CLOSED_SUNDAY" +%G-W%V)"
+TODAY_PRAGUE="$(TZ=Europe/Prague date -d "$NOW" +%F 2>/dev/null || \
+  TZ=Europe/Prague date -r "$(date -j -u -f '%Y-%m-%dT%H:%M:%SZ' "$NOW" +%s)" +%F 2>/dev/null || \
+  TZ=Europe/Prague date +%F)"
+WEEKDAY="$(date -d "$TODAY_PRAGUE" +%u 2>/dev/null || \
+  date -j -f '%F' "$TODAY_PRAGUE" +%u)"
+CLOSED_SUNDAY="$(date -d "$TODAY_PRAGUE -$WEEKDAY days" +%F 2>/dev/null || \
+  date -j -v-"$WEEKDAY"d -f '%F' "$TODAY_PRAGUE" +%F)"
+WEEK="$(date -d "$CLOSED_SUNDAY" +%G-W%V 2>/dev/null || \
+  date -j -f '%F' "$CLOSED_SUNDAY" +%G-W%V)"
+TAG="backup-$WEEK"
 UPLOADED=""
 HAVE_FIXTURE=0
 

@@ -16,8 +16,8 @@ permissions:
   contents: read
 
 env:
-  DATA_REPO: ZMAN-91/prague_reality_sector_analysis
-  DATA_BRANCH: claude/real-estate-market-scraper-1tgiei
+  DATA_REPO: kuchejak/brno-reality-data
+  DATA_BRANCH: main
 
 jobs:
   verify:

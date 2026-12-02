@@ -923,7 +923,7 @@ def fill_house_numbers(listings: dict, data_dir) -> int:
     if not wanted:
         return 0
 
-    index_path = Path(data_dir) / "ruian_praha.csv.gz"
+    index_path = Path(data_dir) / "ruian_brno.csv.gz"
     if not index_path.exists():
         return 0
 
@@ -1187,7 +1187,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--sources",
-        default="sreality,idnes,bezrealitky",
+        default="idnes,bezrealitky",
         help="comma-separated sources, run in the order given (see parse_sources)",
     )
     parser.add_argument(
@@ -1195,8 +1195,7 @@ def main() -> int:
         default=",".join(DEFAULT_TRANSACTIONS),
         help=(
             "comma-separated transaction types to collect: prodej, pronajem. "
-            "Sale runs hourly and, on sreality, only inside the watched area; "
-            "rent runs weekly and covers the whole of Prague."
+            "Both are supported for the Brno city scope."
         ),
     )
     parser.add_argument(
@@ -1204,13 +1203,8 @@ def main() -> int:
         choices=(SCOPE_CITY, SCOPE_AREA),
         default=SCOPE_CITY,
         help=(
-            "how much of Prague to walk. 'city' is every listing the sources "
-            "publish and is the only scope in which absence marking is "
-            "meaningful - it concludes that what was not seen is gone. "
-            "'area' walks only the districts holding the watched belt "
-            "(Praha 4 and Praha 10 on both sreality and iDNES), which is "
-            "cheap enough to run hourly; the nightly city pass is what keeps "
-            "it honest."
+            "city and area both use the statutory Brno municipality footprint. "
+            "A complete source walk can support absence marking."
         ),
     )
     parser.add_argument("--data-dir", default=str(storage.DATA_DIR), help="override data/ directory (mainly for tests)")

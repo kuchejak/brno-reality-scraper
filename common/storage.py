@@ -156,7 +156,7 @@ def write_raw_archive(
     walk, and it is a deliberate, documented departure from the brief's
     "archive the complete response of every run":
 
-    A full index dump is the entire active market, every hour. At Prague
+    A full index dump is the entire active market, every hour. At city
     scale that is tens of MB per run, i.e. tens of GB per year committed
     into a git repository that is supposed to survive for years - it would
     hit GitHub's repo size limits within months and make the project

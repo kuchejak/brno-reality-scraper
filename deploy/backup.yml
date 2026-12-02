@@ -12,10 +12,10 @@ on:
     # the nightly city-wide pass has just finished and the dataset for the
     # week is complete.
     #
-    # GitHub cron is UTC-only. 00:00 Monday UTC is 02:00 Prague in summer and
+    # GitHub cron is UTC-only. 00:00 Monday UTC is 02:00 Brno in summer and
     # 01:00 in winter, and either way it is the first moment the week is
-    # actually over: the dataset's days are Prague days, so a report at
-    # midnight Prague would find Sunday still open and cover a week ending
+    # actually over: the dataset's days are Brno days, so a report at
+    # midnight Brno would find Sunday still open and cover a week ending
     # Saturday. Two hours later costs nothing and gets the whole week.
     #
     # Tuesday is not a second edition. Both days ask for the week that ended
@@ -39,6 +39,7 @@ permissions:
 
 jobs:
   due:
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.BRNO_AUTOMATION_ENABLED == 'true' }}
     # The archive is idempotent - a second run for the same week reuploads
     # over the first - but sixteen attempts would mean sixteen archives built
     # and thrown away. This asks the releases whether the week is already
@@ -57,7 +58,7 @@ jobs:
         # Public repository, so no key - this needs one script.
         uses: actions/checkout@v5
         with:
-          repository: ZMAN-91/prague-reality-scraper
+          repository: kuchejak/brno-reality-scraper
           path: code
 
       - name: Has this week's archive already been published?
@@ -79,7 +80,7 @@ jobs:
         # Public, so no key is needed in this direction.
         uses: actions/checkout@v5
         with:
-          repository: ZMAN-91/prague-reality-scraper
+          repository: kuchejak/brno-reality-scraper
           path: code
 
       - name: Set up Python
@@ -116,7 +117,7 @@ jobs:
           OBSERVATIONS: ${{ steps.backup.outputs.observations }}
         run: |
           set -euo pipefail
-          MANIFEST="backup/prague-reality-${WEEK}.manifest.json"
+          MANIFEST="backup/brno-reality-${WEEK}.manifest.json"
 
           # A release, not an Actions artifact: artifacts expire after 90 days
           # at most, which makes them a transfer mechanism rather than a

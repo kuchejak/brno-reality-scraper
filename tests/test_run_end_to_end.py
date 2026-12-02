@@ -32,16 +32,11 @@ def index_payload(items, total=None):
     }
 
 
-# The default fixture point is the real Nurmiho coordinate, taken from a
-# listing this project actually collected. It has to be inside
-# common/collection_area.py or every end-to-end test would be exercising
-# the path where sreality discards the listing.
-NURMIHO_LAT, NURMIHO_LON = 50.04525, 14.52430
-SPORILOV_LAT, SPORILOV_LON = 50.04440, 14.47890  # docs/geo/reference_points.json
-PRAGUE_CENTRE = (50.0755, 14.4378)  # inside Prague, outside the collected area
+# A fixture coordinate in central Brno.
+BRNO_LAT, BRNO_LON = 49.1951, 16.6068
 
 
-def detail_payload(hash_id, *, lat=NURMIHO_LAT, lon=NURMIHO_LON, price=5_000_000, area=55, sub_cb=4):
+def detail_payload(hash_id, *, lat=BRNO_LAT, lon=BRNO_LON, price=5_000_000, area=55, sub_cb=4):
     return {
         "result": {
             "hash_id": hash_id,
@@ -55,9 +50,9 @@ def detail_payload(hash_id, *, lat=NURMIHO_LAT, lon=NURMIHO_LON, price=5_000_000
             "locality": {
                 "gps_lat": lat,
                 "gps_lon": lon,
-                "city_seo_name": "praha",
-                "citypart_seo_name": "praha-4-sporilov",
-                "street_seo_name": "nurniho",
+                "city_seo_name": "brno",
+                "citypart_seo_name": "brno-mesto",
+                "street_seo_name": "koblizna",
             },
             "price_summary_czk": price,
         },
@@ -73,8 +68,8 @@ class FakeSreality:
         self,
         present: list[int],
         price: int = 5_000_000,
-        lat: float = NURMIHO_LAT,
-        lon: float = NURMIHO_LON,
+        lat: float = BRNO_LAT,
+        lon: float = BRNO_LON,
     ):
         self.present = list(present)
         self.price = price
@@ -87,10 +82,10 @@ class FakeSreality:
                    form_data=None, max_retries=5):
         if url == sreality.INDEX_URL:
             self.index_calls += 1
-            # Only serve rows for the byt/prodej slice of district 47, so
+            # Only serve rows for the byt/prodej slice of the Brno district, so
             # every other slice legitimately comes back empty.
             is_byt_prodej = params.get("category_main_cb") == 1 and params.get("category_type_cb") == 1
-            first_district = params.get("locality_district_id") == sreality.DISTRICT_PRAHA
+            first_district = params.get("locality_district_id") == sreality.DISTRICT_BRNO
             if is_byt_prodej and first_district and params.get("offset", 0) == 0:
                 return index_payload(
                     [{"hash_id": i, "price_czk": self.price} for i in self.present]
@@ -366,22 +361,11 @@ def test_run_log_records_the_budget(no_sleep, paths):
 # --- geography -----------------------------------------------------------
 
 
-def test_listing_outside_the_bounding_box_is_dropped_after_its_detail_fetch(no_sleep, paths):
-    """sreality's index walk covers whole districts, which reach well beyond
-    the target area, so the bbox check after the detail fetch is the real
-    geographic gate."""
+def test_listing_outside_brno_is_dropped_after_its_detail_fetch(no_sleep, paths):
     data_dir, logs_dir = paths
-    fake = FakeSreality(present=[1], lat=49.1951, lon=16.6068)  # Brno
+    fake = FakeSreality(present=[1], lat=49.2250, lon=16.7228)  # Ochoz u Brna
     do_run(fake, data_dir, logs_dir)
     assert read_csv_rows(data_dir / "listings.csv") == []
-
-
-def test_priority_zone_is_flagged_for_sporilov(no_sleep, paths):
-    data_dir, logs_dir = paths
-    fake = FakeSreality(present=[1], lat=SPORILOV_LAT, lon=SPORILOV_LON)
-    do_run(fake, data_dir, logs_dir)
-    row = read_csv_rows(data_dir / "listings.csv")[0]
-    assert row["priority_zone"] == "True"
 
 
 class FakeSrealityRichIndex(FakeSreality):
@@ -393,7 +377,7 @@ class FakeSrealityRichIndex(FakeSreality):
         if url == sreality.INDEX_URL:
             self.index_calls += 1
             is_byt_prodej = params.get("category_main_cb") == 1 and params.get("category_type_cb") == 1
-            first_district = params.get("locality_district_id") == sreality.DISTRICT_PRAHA
+            first_district = params.get("locality_district_id") == sreality.DISTRICT_BRNO
             if is_byt_prodej and first_district and params.get("offset", 0) == 0:
                 return index_payload(
                     [detail_payload(i, lat=self.lat, lon=self.lon, price=self.price)["result"]
@@ -430,20 +414,13 @@ def test_a_thin_index_row_still_falls_back_to_the_detail_request(no_sleep, paths
     assert read_csv_rows(data_dir / "listings.csv")[0]["area_m2"] == "55.0"
 
 
-def test_priority_zone_survives_a_second_run(no_sleep, paths):
-    """Regression: once index rows started carrying GPS, an already-known
-    listing came back with real coordinates but a default priority_zone of
-    False - and merge_source wrote that over the correct stored value,
-    silently clearing the Sporilov/Hostivar flag on every listing from the
-    second run onwards."""
+def test_brno_has_no_priority_zone_on_initial_or_repeat_run(no_sleep, paths):
     data_dir, logs_dir = paths
-    fake = FakeSrealityRichIndex(present=[1], lat=SPORILOV_LAT, lon=SPORILOV_LON)
+    fake = FakeSrealityRichIndex(present=[1])
 
-    do_run(fake, data_dir, logs_dir)
-    assert read_csv_rows(data_dir / "listings.csv")[0]["priority_zone"] == "True"
-
-    do_run(fake, data_dir, logs_dir)
-    assert read_csv_rows(data_dir / "listings.csv")[0]["priority_zone"] == "True"
+    for _ in range(2):
+        do_run(fake, data_dir, logs_dir)
+        assert read_csv_rows(data_dir / "listings.csv")[0]["priority_zone"] == "False"
 
 
 # --- house numbers, on the way through --------------------------------------
@@ -467,19 +444,19 @@ def test_a_scrape_run_gives_a_new_listing_its_house_number(
     # sreality listing reports.
     build_ruian_index.write_index([{
         "kod_adm": "12345678",
-        "ulice": "nurniho",
-        "ulice_original": "Nurniho",
+        "ulice": "koblizna",
+        "ulice_original": "Kobližná",
         "cislo_domovni": "1481",
         "typ_cisla": "č.p.",
         "cislo_orientacni": "6",
         "znak_orientacniho": "",
-        "mestska_cast": "Praha 4",
-        "obvod": "Praha 4",
-        "cast_obce": "Spořilov",
-        "psc": "14100",
-        "lat": f"{NURMIHO_LAT:.6f}",
-        "lon": f"{NURMIHO_LON:.6f}",
-    }], str(data_dir / "ruian_praha.csv.gz"))
+        "mestska_cast": "Brno-střed",
+        "obvod": "",
+        "cast_obce": "Brno-město",
+        "psc": "60200",
+        "lat": f"{BRNO_LAT:.6f}",
+        "lon": f"{BRNO_LON:.6f}",
+    }], str(data_dir / "ruian_brno.csv.gz"))
 
     fake = FakeSreality(present=[900001])
     do_run(fake, data_dir, logs_dir)

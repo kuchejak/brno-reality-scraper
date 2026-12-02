@@ -19,10 +19,6 @@ on:
         description: "Instead of borrowing, compare matching rules and print examples"
         required: false
         default: "false"
-      probe_praha10:
-        description: "Instead of borrowing, pair Praha 10 across both portals and count"
-        required: false
-        default: "false"
       probe_strategies:
         description: "Instead of borrowing, score every pairing strategy side by side"
         required: false
@@ -41,7 +37,6 @@ jobs:
     # diagnostic stops being worth running.
     concurrency:
       group: ${{ (github.event.inputs.probe_rules == 'true'
-                  || github.event.inputs.probe_praha10 == 'true'
                   || github.event.inputs.probe_strategies == 'true')
                  && 'gps-donor-probe' || 'scrape-data' }}
       cancel-in-progress: false
@@ -52,9 +47,9 @@ jobs:
       - name: Checkout the dataset
         uses: actions/checkout@v5
         with:
-          repository: ZMAN-91/prague_reality_sector_analysis
+          repository: kuchejak/brno-reality-data
           ssh-key: ${{ secrets.DATA_REPO_KEY }}
-          ref: claude/real-estate-market-scraper-1tgiei
+          ref: main
           path: store
 
       - name: Set up Python
@@ -71,31 +66,17 @@ jobs:
 
       - name: Compare matching rules against the real data
         if: ${{ github.event.inputs.probe_rules == 'true' }}
-        env:
-          SCRAPER_ROBOTS_OVERRIDE_HOSTS: "www.sreality.cz"
         run: python -m tools.probe_gps_donor_rules --data-dir store/data
-
-      - name: Praha 10, both portals, paired end to end
-        if: ${{ github.event.inputs.probe_praha10 == 'true' }}
-        env:
-          SCRAPER_ROBOTS_OVERRIDE_HOSTS: "www.sreality.cz"
-        run: python -m tools.probe_praha10_pairing --data-dir store/data
 
       - name: Score every pairing strategy side by side
         if: ${{ github.event.inputs.probe_strategies == 'true' }}
-        env:
-          SCRAPER_ROBOTS_OVERRIDE_HOSTS: "www.sreality.cz"
         run: python -m tools.probe_pairing_strategies --data-dir store/data
 
       - name: Borrow coordinates and confirm what is still up
         if: ${{ github.event.inputs.probe_rules != 'true'
-                && github.event.inputs.probe_praha10 != 'true'
                 && github.event.inputs.probe_strategies != 'true' }}
         env:
-          # The project's single robots override, for the single host it was
-          # decided for. See tools/lend_gps_from_sreality.py on why an index
-          # walk is a smaller footprint than one hourly pass.
-          SCRAPER_ROBOTS_OVERRIDE_HOSTS: "www.sreality.cz"
+          # This focused on-demand pass fills GPS from the index.
           APPLY: ${{ github.event.inputs.apply || 'true' }}
         run: |
           if [ "$APPLY" = "true" ]; then
@@ -107,14 +88,12 @@ jobs:
       - name: Fill house numbers for whatever gained coordinates
         if: ${{ (github.event.inputs.apply || 'true') == 'true'
                 && github.event.inputs.probe_rules != 'true'
-                && github.event.inputs.probe_praha10 != 'true'
                 && github.event.inputs.probe_strategies != 'true' }}
         run: python -m tools.backfill_cislo --data-dir store/data --apply
 
       - name: Export human-readable CSV views
         if: ${{ (github.event.inputs.apply || 'true') == 'true'
                 && github.event.inputs.probe_rules != 'true'
-                && github.event.inputs.probe_praha10 != 'true'
                 && github.event.inputs.probe_strategies != 'true' }}
         continue-on-error: true
         run: |
@@ -125,8 +104,7 @@ jobs:
       - name: Commit and push data changes
         if: ${{ (github.event.inputs.apply || 'true') == 'true'
                 && github.event.inputs.probe_rules != 'true'
-                && github.event.inputs.probe_praha10 != 'true'
                 && github.event.inputs.probe_strategies != 'true' }}
-        run: bash tools/commit_data.sh "claude/real-estate-market-scraper-1tgiei" "Borrowed coordinates from sreality"
+        run: bash tools/commit_data.sh "main" "Borrowed coordinates from sreality"
         env:
           DATA_ROOT: store

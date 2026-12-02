@@ -61,16 +61,10 @@ CHART_WINDOW = 30
 # the series is drawn a point per week, then per month, then per quarter.
 CHART_MAX_POINTS = 16
 
-# The first day on which every source was collected across the whole city.
-# Before it the collection was still being widened - iDNES to all of Prague
-# on 21 September, sreality on 23 September - and supply rose from 4 636 to
-# 7 262 flats for sale in a week without the market doing anything. Any
-# comparison or flow that reaches back before this day measures the
-# collection growing, not the market: the W40 report counted 8 577 "new"
-# flats for sale in 30 days against a stock of 7 308. Such cells are shown
-# as "—" with the reason; the 30-day window becomes comparable on its own
-# on 2026-10-23.
-COMPARABLE_FROM = date(2026, 9, 24)
+# Collection begins city-wide, so all recorded days are comparable. The
+# minimum date preserves existing calculations without imposing a
+# city-specific collection start.
+COMPARABLE_FROM = date.min
 
 # A fall in asking price beyond this is read as a corrected price, not a
 # discount (see notable_tables).
@@ -355,7 +349,7 @@ def render(series: list[dict], episodes_rows: list[dict],
                       key=lambda s: (not s.startswith("vse/"), s))
 
     out = [
-        "# Report trhu",
+        "# Brněnský trh",
         "",
         f"Data k **{latest}** · vygenerováno {generated:%Y-%m-%d %H:%M} UTC · "
         f"řada pokrývá {dny(len(days))}",

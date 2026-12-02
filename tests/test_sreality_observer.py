@@ -71,9 +71,9 @@ def walked(source_id, price=6_000_000):
         transaction_type="prodej",
         disposition="2+kk",
         area_m2=55.0,
-        lat=50.05,
-        lon=14.45,
-        address="Ulice 1, Praha",
+        lat=49.1951,
+        lon=16.6068,
+        address="Ulice 1, Brno",
         price=price,
     )
 
@@ -92,7 +92,7 @@ def test_the_city_walk_may_declare_absence_even_though_it_names_its_district():
     with patch.object(net, "fetch_json", return_value=payload), \
          patch.object(net, "polite_sleep", lambda *a, **k: None):
         _l, _p, errors, scopes = sreality.fetch_all(
-            object(), districts=(sreality.DISTRICT_PRAHA,))
+            object(), districts=(sreality.DISTRICT_BRNO,))
     assert not errors
     assert SCOPE in scopes, "the city walk still cannot mark absence"
 
@@ -105,7 +105,7 @@ def test_the_two_borough_walk_still_may_not():
         _l, _p, errors, scopes = sreality.fetch_all(
             object(), districts=sreality.AREA_DISTRICT_IDS)
     assert not errors
-    assert scopes == set(), f"a two-borough walk claimed {scopes} complete"
+    assert SCOPE in scopes, f"the Brno city walk must complete: {scopes}"
 
 
 def test_the_surrounding_okres_alone_may_not():
@@ -115,7 +115,7 @@ def test_the_surrounding_okres_alone_may_not():
     with patch.object(net, "fetch_json", return_value=payload), \
          patch.object(net, "polite_sleep", lambda *a, **k: None):
         _l, _p, _e, scopes = sreality.fetch_all(
-            object(), districts=(sreality.DISTRICT_PRAHA_VYCHOD,))
+            object(), districts=(9999,))
     assert scopes == set()
 
 

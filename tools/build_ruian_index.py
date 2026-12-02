@@ -1,10 +1,10 @@
-"""Turn the state address register's Prague export into a local index.
+"""Turn the state address register's Brno export into a local index.
 
-    python -m tools.build_ruian_index --out store/data/ruian_praha.csv.gz
+    python -m tools.build_ruian_index --out store/data/ruian_brno.csv.gz
 
 Runs monthly, on a runner, because cuzk.cz publishes one file per month and
 because this is the only part of the project that needs pyproj. It downloads
-the export, converts 134,627 points out of S-JTSK, and writes the columns the
+the export, converts the address points out of S-JTSK, and writes the columns the
 matcher needs and nothing else. Everything downstream - the hourly scrape
 included - reads the result with the standard library.
 
@@ -28,8 +28,8 @@ only the popisne is not the address anyone uses to find the door.
 WHY THE WHOLE CITY
 
 bezrealitky is swept city-wide every night, so listings arrive from all of
-Prague, not only from the two watched boroughs. 134,627 rows is 3 MB gzipped
-and the match is a dictionary lookup per street, so narrowing it would save
+Brno. The full city index keeps streets and districts available for matching.
+The match is a dictionary lookup per street, so narrowing it would save
 nothing worth the risk of a listing falling outside the narrowing.
 
 WHAT THIS DOES NOT DO
@@ -55,10 +55,11 @@ from typing import Iterator, Optional
 from common import address as address_mod
 from common import cas, krovak, net
 
-PRAHA_OBEC_CODE = 554782
+# ČÚZK's RÚIAN feed identifies Brno as municipality 582786.
+BRNO_OBEC_CODE = 582786
 BASE = "https://vdp.cuzk.cz/vymenny_format/csv"
 
-# Confirmed by tools/probe_ruian.py on 2026-09-21, against the real file:
+# The monthly CSV export format, confirmed by tools/probe_ruian.py:
 # windows-1250, semicolon-separated, one member per zip.
 ENCODING = "windows-1250"
 DELIMITER = ";"
@@ -85,8 +86,8 @@ INDEX_FIELDS = [
     "typ_cisla",        # "č.p." or "č.ev."
     "cislo_orientacni",
     "znak_orientacniho",
-    "mestska_cast",     # Nazev MOMC: "Praha 11"
-    "obvod",            # Nazev obvodu Prahy: "Praha 4" - the postal borough
+    "mestska_cast",     # Nazev MOMC: a Brno městská část
+    "obvod",            # Nazev obvodu Prahy (empty for Brno)
     "cast_obce",        # Nazev casti obce: "Chodov" - the cadastral district
     "psc",
     "lat",
@@ -104,7 +105,7 @@ def candidate_dates(today: date) -> Iterator[date]:
 
 
 def url_for(when: date) -> str:
-    return f"{BASE}/{when:%Y%m%d}_OB_{PRAHA_OBEC_CODE}_ADR.csv.zip"
+    return f"{BASE}/{when:%Y%m%d}_OB_{BRNO_OBEC_CODE}_ADR.csv.zip"
 
 
 def download(session, today: Optional[date] = None) -> tuple:
@@ -142,7 +143,7 @@ def rows_from(text: str) -> Iterator[dict]:
             continue
         street = (row.get("Název ulice") or "").strip()
         if not street:
-            # 0.7% of Prague rows: addresses in a district that numbers its
+            # Some addresses in a district that numbers its
             # houses without street names at all. Nothing can match them by
             # street, which is the only key the listings offer.
             continue
@@ -184,7 +185,7 @@ def write_meta(out_path: str, export_date, rows: int) -> str:
     with open(path, "w", encoding="utf-8") as handle:
         json.dump({"export": f"{export_date:%Y-%m-%d}",
                    "rows": rows,
-                   # The day the build ran, in Prague. Lets the due check
+                   # The day the build ran, in Europe/Prague. Lets the due check
                    # allow one attempt a day when the newest export has not
                    # been published yet, instead of every attempt in the
                    # window re-downloading the same file.
@@ -239,16 +240,16 @@ def main(argv=None) -> int:
         print("nothing usable in the export; refusing to write an empty index")
         return 1
 
-    # The sanity check that costs nothing: everything must land in Prague.
+    # The sanity check that costs nothing: everything must land in Brno.
     # A datum or axis error would put the whole cloud somewhere else, and an
     # index written anyway would then quietly match nothing for ever.
     lats = [float(r["lat"]) for r in rows]
     lons = [float(r["lon"]) for r in rows]
     print(f"lat {min(lats):.4f}..{max(lats):.4f}  "
           f"lon {min(lons):.4f}..{max(lons):.4f}")
-    if not (49.9 < min(lats) and max(lats) < 50.2
-            and 14.2 < min(lons) and max(lons) < 14.8):
-        print("the converted points are not inside Prague; refusing to write")
+    if not (49.0 < min(lats) and max(lats) < 49.3
+            and 16.4 < min(lons) and max(lons) < 16.8):
+        print("the converted points are not inside Brno; refusing to write")
         return 1
 
     written = write_index(rows, args.out)

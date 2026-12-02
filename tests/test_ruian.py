@@ -244,6 +244,14 @@ def test_an_index_round_trips_through_the_file_it_is_written_as(tmp_path):
     assert float(got["cislo_vzdalenost_m"]) < 1.0
 
 
+def test_builder_requests_the_brno_municipality_export():
+    from datetime import date
+    from tools import build_ruian_index
+
+    assert build_ruian_index.url_for(date(2026, 10, 31)).endswith(
+        "/20261031_OB_582786_ADR.csv.zip")
+
+
 def test_a_row_the_builder_could_not_place_is_skipped_on_load(tmp_path):
     path = tmp_path / "ruian.csv.gz"
     with gzip.open(path, "wt", encoding="utf-8", newline="") as handle:
