@@ -188,6 +188,11 @@ def iter_sitemap_listing_urls(
     collect(index_xml)
 
     children = [u for u in child_sitemaps if u.endswith((".xml", ".xml.gz")) and u != SITEMAP_INDEX_URL]
+    # A walk that skips child sitemaps has not covered the site, and
+    # fetch_all claims every category swept on an error-free walk.
+    if len(children) > max_sitemaps:
+        errors.append(f"bezrealitky: sitemap index lists {len(children)} sitemaps, "
+                      f"only the first {max_sitemaps} are read")
     for child in children[:max_sitemaps]:
         if budget is not None and budget.time_exhausted():
             errors.append(interruptions.interruption(
@@ -392,9 +397,10 @@ def fetch_all(
     caller are visited first-come-last so fresh ones are not starved.
 
     Returns (normalized_listings, raw_pages, errors, completed_scopes).
-    `completed_scopes` is empty unless the entire sitemap walk finished AND
-    every selected listing was visited - absence-marking must not run on a
-    partial sweep (see run.merge_source).
+    `completed_scopes` is empty unless the entire sitemap walk finished and
+    found Brno listings of the requested transactions; then it holds every
+    category of those transactions, including one with no adverts.
+    Absence-marking must not run on a partial sweep (see run.merge_source).
     """
     normalized: list[NormalizedListing] = []
     raw_pages: list[dict] = []
@@ -417,12 +423,12 @@ def fetch_all(
     # the half it was asked for. The slug carries it - "…-nabidka-prodej-bytu-…"
     # - which means the filter costs nothing: a listing that is not wanted is
     # dropped from the sitemap list without ever being fetched.
-    if transactions:
-        wanted = set(transactions)
-        urls = [u for u in urls if (meta_from_url(u) or (None, None, None))[2] in wanted]
+    requested = set(transactions or ())
+    if requested:
+        urls = [u for u in urls if (meta_from_url(u) or (None, None, None))[2] in requested]
         if not urls:
             errors.append(
-                f"bezrealitky: the sitemap held no {'/'.join(sorted(wanted))} listings"
+                f"bezrealitky: the sitemap held no {'/'.join(sorted(requested))} listings"
             )
             return normalized, raw_pages, errors, set()
 
@@ -502,10 +508,20 @@ def fetch_all(
 
     # The sitemap walk - not the page sweep - is what proves coverage, so a
     # budget-truncated page sweep does not invalidate absence-marking.
+    #
+    # A clean sitemap read covers every category this run asked for, not
+    # only the ones it found adverts in. Brno has categories that empty out:
+    # when the only house for rent left the sitemap on 2026-12-24, deriving
+    # the scopes from what was seen dropped dum/pronajem, so that advert was
+    # never marked missing and the health check failed every run after.
     completed_scopes: set[tuple[str, str]] = set()
     if not sitemap_errors:
+        wanted_transactions = requested or set(OFFER_TYPE_TO_TRANSACTION.values())
         completed_scopes = {
-            (listing.property_type, listing.transaction_type) for listing in normalized
+            (property_type, transaction_type)
+            for property_type in ESTATE_TYPE_TO_PROPERTY.values()
+            for transaction_type in OFFER_TYPE_TO_TRANSACTION.values()
+            if transaction_type in wanted_transactions
         }
 
     return normalized, raw_pages, errors, completed_scopes

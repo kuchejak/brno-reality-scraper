@@ -356,3 +356,60 @@ def test_the_memory_forgets_what_the_sitemap_no_longer_lists():
     excluded = {"1": "flatio", "9": None}
     _run_fetch_all([url(1)], {"1": advert(id=1)}, excluded)
     assert excluded == {"1": "flatio"}
+
+
+# --- which categories a sweep may judge absence in ---------------------------
+
+
+def _completed_scopes(urls, sitemap_errors=(), transactions=None):
+    from scrapers import bezrealitky as bz
+
+    def fake_sitemap(session, budget=None):
+        return list(urls), list(sitemap_errors)
+
+    saved = bz.iter_sitemap_listing_urls, bz.fetch_listing, bz.net.polite_sleep
+    bz.iter_sitemap_listing_urls, bz.fetch_listing, bz.net.polite_sleep = (
+        fake_sitemap, lambda session, url: (None, None), lambda *a, **k: None)
+    try:
+        *_, completed = bz.fetch_all(session=None, transactions=transactions)
+    finally:
+        bz.iter_sitemap_listing_urls, bz.fetch_listing, bz.net.polite_sleep = saved
+    return completed
+
+
+FLAT_FOR_SALE = "https://www.bezrealitky.cz/nemovitosti-byty-domy/1-nabidka-prodej-bytu-brno"
+
+
+def test_a_category_with_no_adverts_left_is_still_swept():
+    """The last house for rent leaving the sitemap must not take its
+    category out of the sweep: it is the one advert that then has to be
+    marked missing, and the health check would fail every run."""
+    assert _completed_scopes([FLAT_FOR_SALE]) == {
+        ("byt", "prodej"), ("byt", "pronajem"), ("dum", "prodej"), ("dum", "pronajem")}
+
+
+def test_only_the_requested_transactions_are_swept():
+    assert _completed_scopes([FLAT_FOR_SALE], transactions=["prodej"]) == {
+        ("byt", "prodej"), ("dum", "prodej")}
+
+
+def test_a_partly_read_sitemap_sweeps_nothing():
+    assert _completed_scopes([FLAT_FOR_SALE], sitemap_errors=["could not fetch"]) == set()
+
+
+def test_a_sitemap_index_longer_than_the_walk_reads_is_an_error():
+    """Children past max_sitemaps are never read, so the walk has not
+    covered the site and must not claim any category swept."""
+    from scrapers import bezrealitky as bz
+
+    index = "".join(f"<loc>https://www.bezrealitky.cz/sitemap/{n}.xml</loc>" for n in range(3))
+    saved = bz._fetch_xml, bz.net.polite_sleep
+    bz._fetch_xml = lambda session, url: index if url == bz.SITEMAP_INDEX_URL else f"<loc>{FLAT_FOR_SALE}</loc>"
+    bz.net.polite_sleep = lambda *a, **k: None
+    try:
+        urls, errors = bz.iter_sitemap_listing_urls(None, max_sitemaps=2)
+        assert urls == [FLAT_FOR_SALE]
+        assert errors == ["bezrealitky: sitemap index lists 3 sitemaps, only the first 2 are read"]
+        assert bz.iter_sitemap_listing_urls(None, max_sitemaps=3) == ([FLAT_FOR_SALE], [])
+    finally:
+        bz._fetch_xml, bz.net.polite_sleep = saved
